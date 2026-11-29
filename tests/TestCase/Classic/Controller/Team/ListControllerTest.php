@@ -51,13 +51,16 @@ class ListControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees teams without player links' => [
             'method' => 'GET',
             'uri' => '/teams/list',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(3, $crawler->filter('table tbody tr'));
+                static::assertGreaterThan(0, $crawler->filter('a[href^="/team/"]')->count());
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
             },
         ];
 

@@ -45,13 +45,15 @@ class ListControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees published tournaments' => [
             'method' => 'GET',
             'uri' => '/tournaments/list',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertGreaterThan(0, $crawler->filter('table tbody tr')->count());
+                static::assertStringContainsString('Весняний кубок', $crawler->filter('table tbody')->text());
             },
         ];
 

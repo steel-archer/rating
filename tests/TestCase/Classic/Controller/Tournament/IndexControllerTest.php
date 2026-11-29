@@ -36,11 +36,11 @@ class IndexControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous can view the page' => [
             'method' => 'GET',
             'uri' => '/tournaments',
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
         ];
 
         yield 'tournaments page returns 200' => [

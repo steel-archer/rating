@@ -42,6 +42,18 @@ class IndexControllerTest extends WebTestCase
             },
         ];
 
+        yield 'home page for anonymous hides players but keeps teams and venues' => [
+            'method' => 'GET',
+            'uri' => '/',
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client) {
+                static::assertSelectorNotExists('a[href="/players"]');
+                static::assertSelectorExists('header nav a[href="/teams"]');
+                static::assertSelectorExists('header nav a[href="/tournaments"]');
+                static::assertSelectorExists('header nav a[href="/venues"]');
+                static::assertSelectorExists('.home-grid a[href="/teams"]');
+            },
+        ];
         yield 'home page POST not allowed' => [
             'method' => 'POST',
             'uri' => '/',

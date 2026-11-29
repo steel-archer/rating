@@ -84,16 +84,36 @@ class ShowControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees tournament card without player links' => [
             'method' => 'GET',
-            'uri' => '/tournament/1',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_spring']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertSelectorTextContains('h1', 'Весняний кубок');
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
             },
         ];
 
+        yield 'officials of one role are separated by commas without a space before them' => [
+            'method' => 'GET',
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_multi_jury']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournament_multi_jury.yaml', 'Entity/users.yaml'],
+            'loginAs' => null,
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $jury = $crawler->filter('.card-grow dd')->first()->text() |> trim(...);
+                static::assertMatchesRegularExpression(
+                    '/^[^,]+[^\s,], [^,]+[^\s,], [^,]+[^\s,]$/u',
+                    preg_replace('/\s+/u', ' ', $jury),
+                );
+                static::assertStringNotContainsString(' ,', $jury);
+                static::assertStringContainsString('Шевченко', $jury);
+                static::assertStringContainsString('Франко', $jury);
+                static::assertStringContainsString('Українка', $jury);
+            },
+        ];
         yield 'show tournament with calculated fields' => [
             'method' => 'GET',
             'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_spring']->getId(),

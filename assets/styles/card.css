@@ -30,3 +30,11 @@
     padding: 32px var(--content-padding);
     margin-bottom: 24px;
 }
+
+.card .hint,
+.card-wide .hint {
+    display: block;
+    margin-top: 12px;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+}

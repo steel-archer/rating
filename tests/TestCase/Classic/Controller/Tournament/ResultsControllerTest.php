@@ -51,13 +51,27 @@ class ResultsControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees results without squads' => [
             'method' => 'GET',
-            'uri' => '/tournament/1/results',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_spring']->getId() . '/results',
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $rows = $crawler->filter('table tbody tr');
+                static::assertCount(3, $rows);
+                static::assertStringContainsString('Зоряні Леви', $rows->eq(0)->text());
+                static::assertSame('30/36', trim($rows->eq(0)->filter('td')->eq(5)->text()));
+                // squad column, toggle buttons and player names are not rendered
+                static::assertCount(6, $crawler->filter('table thead th'));
+                static::assertCount(0, $crawler->filter('[data-toggle-squad], [data-toggle-all-squads], .squad-list'));
+                static::assertCount(0, $crawler->filter('tr.squad-weak'));
+                static::assertSelectorTextContains('.hint', 'доступні після входу');
+                static::assertCount(1, $crawler->filter('.hint a[href="/connect/google"]'));
+                static::assertStringNotContainsString('Шевченко', $crawler->text());
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
+                // team names stay clickable
+                static::assertGreaterThan(0, $crawler->filter('a[href^="/team/"]')->count());
             },
         ];
 
@@ -204,6 +218,15 @@ class ResultsControllerTest extends WebTestCase
             },
         ];
 
+        yield 'unpublished tournament - anonymous gets 404' => [
+            'method' => 'GET',
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_unpublished']->getId() . '/results',
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournament_unpublished_results.yaml', 'Entity/users.yaml'],
+            'loginAs' => null,
+            'expectedStatus' => 404,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+            },
+        ];
         yield 'unpublished tournament - organizer sees results' => [
             'method' => 'GET',
             'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_unpublished']->getId() . '/results',

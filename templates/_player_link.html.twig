@@ -1,5 +1,8 @@
 {%- set nameParts = playerName|split(' ')|filter(p => p != '') -%}
-{%- if hasUser ?? false -%}
+{%- if not is_granted('ROLE_PLAYER') -%}
+{#- Anonymous visitors see the name only: player profiles are closed to them. -#}
+{{ nameParts|join(' ') }}
+{%- elseif hasUser ?? false -%}
 <a href="{{ path('player_show', {id: playerId}) }}" data-turbo-frame="_top" data-turbo="false"><span class="nowrap"><svg class="player-icon player-icon--active" viewBox="0 0 16 16" aria-label="{{ 'player.has_user'|trans }}"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>{{ nameParts|first }}</span>{% if nameParts|length > 1 %} {{ nameParts|slice(1)|join(' ') }}{% endif %}</a>
 {%- else -%}
 <a href="{{ path('player_show', {id: playerId}) }}" data-turbo-frame="_top" data-turbo="false"><span class="nowrap"><svg class="player-icon player-icon--inactive" viewBox="0 0 16 16" aria-label="{{ 'player.no_user'|trans }}"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>{{ nameParts|first }}</span>{% if nameParts|length > 1 %} {{ nameParts|slice(1)|join(' ') }}{% endif %}</a>

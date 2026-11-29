@@ -27,9 +27,9 @@ class SessionsController extends AbstractController
         VenueRepresentativeRepository $representativeRepository,
         Mapper $mapper,
     ): Response {
-        /** @var User $user */
+        /** @var User|null $user */
         $user = $this->getUser();
-        $player = $user->getPlayer();
+        $player = $user?->getPlayer();
 
         // Unpublished tournaments stay hidden here just like on the main card.
         if (!$accessService->isVisible($tournament, $player, $this->isGranted('ROLE_MODERATOR'))) {

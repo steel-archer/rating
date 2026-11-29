@@ -65,6 +65,15 @@ class CreateFormControllerTest extends WebTestCase
             },
         ];
 
+        yield 'anonymous is redirected to login' => [
+            'fixtures' => self::FIXTURES,
+            'loginAs' => null,
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_appeal']->getId() . '/appeals/create',
+            'expectedStatus' => 302,
+            'afterCallback' => static function (KernelBrowser $client) {
+                static::assertStringContainsString('/connect/google', (string) $client->getResponse()->headers->get('Location'));
+            },
+        ];
         yield 'player who did not play gets 403' => [
             'fixtures' => self::FIXTURES,
             'loginAs' => 'user_appeal_jury',

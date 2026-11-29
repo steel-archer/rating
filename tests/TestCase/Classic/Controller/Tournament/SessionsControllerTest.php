@@ -43,12 +43,13 @@ class SessionsControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+        yield 'anonymous sees sessions page' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'uri' => '/tournament/1/sessions',
-            'expectedStatus' => 302,
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_spring']->getId() . '/sessions',
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertSelectorTextContains('h1', 'Весняний кубок');
             },
         ];
 

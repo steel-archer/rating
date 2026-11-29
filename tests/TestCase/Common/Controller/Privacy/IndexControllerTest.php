@@ -41,6 +41,15 @@ class IndexControllerTest extends WebTestCase
             },
         ];
 
+        yield 'privacy page describes what anonymous visitors can see' => [
+            'method' => 'GET',
+            'uri' => '/privacy',
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client) {
+                static::assertSelectorTextContains('.content-page', 'видимі всім відвідувачам сайту');
+                static::assertSelectorTextContains('.content-page', 'публічне відображення турнірної інформації');
+            },
+        ];
         yield 'privacy page is accessible without authentication' => [
             'method' => 'GET',
             'uri' => '/privacy',

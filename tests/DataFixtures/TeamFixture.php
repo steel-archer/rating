@@ -216,7 +216,7 @@ class TeamFixture extends Fixture implements DependentFixtureInterface
                         }
                     }
 
-                    // Additional random swaps for roster variety
+                    // Additional random swaps for squad variety
                     $swapCount = $faker->numberBetween(1, min(2, count($squad)));
                     for ($s = 0; $s < $swapCount; $s++) {
                         $newPlayer = self::pickPlayers($faker, $townIndex, $townCount, 1, $excluded);

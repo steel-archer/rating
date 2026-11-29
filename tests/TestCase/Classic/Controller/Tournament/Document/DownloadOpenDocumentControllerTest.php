@@ -105,12 +105,34 @@ class DownloadOpenDocumentControllerTest extends WebTestCase
             },
         ];
 
-        yield 'anonymous is redirected to login' => [
+        yield 'anonymous downloads open document of published tournament' => [
             'fixtures' => self::FIXTURES,
             'loginAs' => null,
             'tournamentKey' => 'tournament_published',
             'visibility' => TournamentDocumentVisibility::Open,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                static::assertStringContainsString(
+                    'attachment',
+                    $client->getResponse()->headers->get('content-disposition'),
+                );
+            },
+        ];
+        yield 'anonymous cannot download open document of draft tournament' => [
+            'fixtures' => self::FIXTURES,
+            'loginAs' => null,
+            'tournamentKey' => 'tournament_draft',
+            'visibility' => TournamentDocumentVisibility::Open,
+            'expectedStatus' => 404,
+            'afterCallback' => static function () {
+            },
+        ];
+        yield 'anonymous cannot download closed document' => [
+            'fixtures' => self::FIXTURES,
+            'loginAs' => null,
+            'tournamentKey' => 'tournament_published',
+            'visibility' => TournamentDocumentVisibility::Closed,
+            'expectedStatus' => 404,
             'afterCallback' => static function () {
             },
         ];

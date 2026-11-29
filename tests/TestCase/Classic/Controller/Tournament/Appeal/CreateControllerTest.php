@@ -224,6 +224,20 @@ class CreateControllerTest extends WebTestCase
             },
         ];
 
+        yield 'anonymous is redirected to login' => [
+            'fixtures' => self::FIXTURES,
+            'loginAs' => null,
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_appeal']->getId() . '/appeals/create',
+            'payload' => static fn(array $objects) => [
+                'questionNumber' => 1,
+                'type' => 'remove',
+                'text' => 'Анонім',
+            ],
+            'expectedStatus' => 302,
+            'afterCallback' => static function (KernelBrowser $client) {
+                static::assertStringContainsString('/connect/google', (string) $client->getResponse()->headers->get('Location'));
+            },
+        ];
         yield 'redirect to player-claim for user without player' => [
             'fixtures' => self::FIXTURES,
             'loginAs' => 'user_appeal_no_player',

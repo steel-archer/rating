@@ -30,9 +30,9 @@ class DisputesController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        /** @var User $user */
+        /** @var User|null $user */
         $user = $this->getUser();
-        $player = $user->getPlayer();
+        $player = $user?->getPlayer();
 
         if (!$accessService->canViewDisputes($tournament, $player)) {
             throw $this->createAccessDeniedException();

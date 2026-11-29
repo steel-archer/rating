@@ -28,6 +28,19 @@ class VenueRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return list<int>
+     */
+    public function findApprovedIds(): array
+    {
+        return $this->createQueryBuilder('v')
+            ->select('v.id')
+            ->where('v.isApproved = true')
+            ->orderBy('v.id')
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
+
+    /**
      * @throws NonUniqueResultException
      */
     public function findWithTown(int $id): ?Venue

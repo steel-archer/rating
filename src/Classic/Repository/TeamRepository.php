@@ -28,6 +28,18 @@ class TeamRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return list<int>
+     */
+    public function findAllIds(): array
+    {
+        return $this->createQueryBuilder('t')
+            ->select('t.id')
+            ->orderBy('t.id')
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
+
+    /**
      * @throws NonUniqueResultException
      */
     public function findWithTown(int $id): ?Team

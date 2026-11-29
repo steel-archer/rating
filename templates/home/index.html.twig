@@ -18,11 +18,13 @@
             <h2>{{ 'nav.teams'|trans }}</h2>
             <p>{{ 'home.description.teams'|trans }}</p>
         </a>
+        {% if is_granted('ROLE_PLAYER') %}
         <a href="{{ path('player_index') }}" class="home-card">
             <div class="home-card-icon">🎽</div>
             <h2>{{ 'nav.players'|trans }}</h2>
             <p>{{ 'home.description.players'|trans }}</p>
         </a>
+        {% endif %}
         <a href="{{ path('venue_index') }}" class="home-card">
             <div class="home-card-icon">📍</div>
             <h2>{{ 'nav.venues'|trans }}</h2>

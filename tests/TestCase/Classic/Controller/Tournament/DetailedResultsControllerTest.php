@@ -44,13 +44,24 @@ class DetailedResultsControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'hidden details - anonymous gets 404' => [
             'method' => 'GET',
-            'uri' => '/tournament/1/detailed',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_detailed']->getId() . '/detailed',
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments_detailed.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 404,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+            },
+        ];
+        yield 'open details - anonymous sees breakdown' => [
+            'method' => 'GET',
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_detailed_open']->getId() . '/detailed',
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments_detailed.yaml', 'Entity/users.yaml'],
+            'loginAs' => null,
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table.results-breakdown'));
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
             },
         ];
 

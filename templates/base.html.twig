@@ -31,7 +31,9 @@
             <nav>
                 <a href="{{ path('tournament_index') }}">{{ 'nav.tournaments'|trans }}</a>
                 <a href="{{ path('team_index') }}">{{ 'nav.teams'|trans }}</a>
-                <a href="{{ path('player_index') }}">{{ 'nav.players'|trans }}</a>
+                {% if is_granted('ROLE_PLAYER') %}
+                    <a href="{{ path('player_index') }}">{{ 'nav.players'|trans }}</a>
+                {% endif %}
                 <a href="{{ path('venue_index') }}">{{ 'nav.venues'|trans }}</a>
             </nav>
             <div class="auth">

@@ -51,13 +51,22 @@ class TournamentsControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees team tournaments without squads' => [
             'method' => 'GET',
-            'uri' => '/team/1/tournaments',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'uri' => static fn(array $objects) => '/team/' . $objects['team_alpha']->getId() . '/tournaments',
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(2, $crawler->filter('table tbody tr'));
+                $allText = $crawler->filter('table tbody')->text();
+                static::assertStringContainsString('Весняний кубок', $allText);
+                static::assertStringContainsString('25/36', $allText);
+                static::assertStringNotContainsString('Шевченко', $allText);
+                static::assertStringNotContainsString('Склад', $crawler->filter('table thead')->text());
+                static::assertSelectorTextContains('.hint', 'доступні після входу');
+                static::assertCount(1, $crawler->filter('.hint a[href="/connect/google"]'));
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
             },
         ];
 

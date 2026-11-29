@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Serves open tournament documents (e.g. regulations) to any player.
+ * Serves open tournament documents (e.g. regulations) to any visitor, including anonymous ones.
  * Downloads are intentionally not logged.
  */
 #[Route('/tournament/documents/{id}/download', name: 'tournament_document_download', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -28,7 +28,7 @@ class DownloadOpenDocumentController extends AbstractController
         TournamentAccessService $accessService,
         TournamentDocumentService $service,
     ): BinaryFileResponse {
-        /** @var User $user */
+        /** @var User|null $user */
         $user = $this->getUser();
 
         // Closed documents are never served here; drafts follow the tournament visibility.
@@ -36,7 +36,7 @@ class DownloadOpenDocumentController extends AbstractController
             !$document->isOpen()
             || !$accessService->isVisible(
                 $document->getTournament(),
-                $user->getPlayer(),
+                $user?->getPlayer(),
                 $this->isGranted('ROLE_MODERATOR'),
             )
         ) {

@@ -44,9 +44,9 @@ class SessionShowController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        /** @var User $user */
+        /** @var User|null $user */
         $user = $this->getUser();
-        $player = $user->getPlayer();
+        $player = $user?->getPlayer();
 
         // Unpublished tournaments are only visible to organizers (creator and co-organizers) and moderators
         if (!$accessService->isVisible($tournament, $player, $this->isGranted('ROLE_MODERATOR'))) {
