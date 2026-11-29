@@ -42,12 +42,15 @@ class TownSuggestControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
-            'uri' => '/api/towns/suggest?q=test',
+        yield 'anonymous can suggest towns' => [
+            'uri' => '/api/towns/suggest?q=%D0%9A%D0%B8%D1%97',
             'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function ($client, array $objects) {
+                $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertCount(1, $data);
+                static::assertSame('Київ', $data[0]['name']);
             },
         ];
 

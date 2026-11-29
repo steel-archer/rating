@@ -1,0 +1,23 @@
+App\Classic\Entity\Tournament:
+    tournament_multi_jury:
+        name: 'Турнір з кількома журі'
+        status: '<(App\Classic\Enum\TournamentStatus::Published)>'
+        season: '@season_current'
+        startedAt: '<(new \DateTimeImmutable("-30 days 00:00:00"))>'
+        endedAt: '<(new \DateTimeImmutable("+30 days 00:00:00"))>'
+        submissionDeadline: '<(new \DateTimeImmutable("+1 year 00:00:00"))>'
+        toursCount: 2
+        questionsPerTourMap: [3, 3]
+App\Classic\Entity\TournamentOfficial:
+    official_jury_first:
+        tournament: '@tournament_multi_jury'
+        player: '@player_shevchenko'
+        role: '<(App\Classic\Enum\TournamentOfficialRole::GameJury)>'
+    official_jury_second:
+        tournament: '@tournament_multi_jury'
+        player: '@player_franko'
+        role: '<(App\Classic\Enum\TournamentOfficialRole::GameJury)>'
+    official_jury_third:
+        tournament: '@tournament_multi_jury'
+        player: '@player_lesya'
+        role: '<(App\Classic\Enum\TournamentOfficialRole::GameJury)>'

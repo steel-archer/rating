@@ -51,13 +51,14 @@ class TournamentsControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees venue tournaments' => [
             'method' => 'GET',
-            'uri' => '/venue/1/tournaments',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'uri' => static fn(array $objects) => '/venue/' . $objects['venue_kyiv']->getId() . '/tournaments',
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertStringContainsString('Весняний кубок', $crawler->filter('table tbody')->text());
             },
         ];
 

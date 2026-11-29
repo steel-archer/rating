@@ -7,6 +7,7 @@
 {% endblock %}
 
 {% block body %}
+    {% set showSquads = is_granted('ROLE_PLAYER') %}
     <h1>{{ session.tournamentName }}: {{ session.venueName }}{% if session.playedAt %} ({{ session.playedAt|date('d.m.Y') }}){% endif %}</h1>
 
     <div class="card">
@@ -105,21 +106,24 @@
                             <th>{{ 'common.team'|trans }}</th>
                             <th>{{ 'common.town'|trans }}</th>
                             <th>{{ 'common.result'|trans }}</th>
+                            {% if showSquads %}
                             <th>
                                 {{ 'common.squad'|trans }}
                                 <button type="button" class="btn-toggle-text" data-toggle-all-squads>{{ 'squad.show_all'|trans }}</button>
                             </th>
+                            {% endif %}
                         </tr>
                     </thead>
                     <tbody>
                         {% for team in teams %}
-                            <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}{{ team.baseSquadCount < 3 ? ' squad-weak' : '' }}">
+                            <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}{{ showSquads and team.baseSquadCount < 3 ? ' squad-weak' : '' }}">
                                 <td>{{ team.place ? (team.place == team.place|round(0) ? team.place|number_format(0) : team.place) : '—' }}</td>
                                 <td>{{ team.sessionPlace ? (team.sessionPlace == team.sessionPlace|round(0) ? team.sessionPlace|number_format(0) : team.sessionPlace) : '—' }}</td>
                                 <td class="one-time-name-hint">{% if team.oneTimeName %}<span data-tooltip="{{ 'team.base_name'|trans({'%name%': team.teamName ~ ' (' ~ team.teamTownName ~ ')'}) }}">^</span>{% endif %}</td>
                                 <td>{{ include('_team_name.html.twig', {teamId: team.teamId, teamName: team.teamName, oneTimeName: team.oneTimeName, turboFrame: true}, with_context: false) }}</td>
                                 <td>{{ team.teamLocation }}</td>
                                 <td>{{ team.score is not null ? team.score : '—' }}</td>
+                                {% if showSquads %}
                                 <td>
                                     <button type="button" class="btn-toggle-text" data-toggle-squad>{{ 'squad.show'|trans }}</button>
                                     <div class="squad-list" hidden>
@@ -131,10 +135,14 @@
                                         {% endfor %}
                                     </div>
                                 </td>
+                                {% endif %}
                             </tr>
                         {% endfor %}
                     </tbody>
                 </table>
+                {% if not showSquads %}
+                    {{ include('_squad_hint.html.twig', with_context: false) }}
+                {% endif %}
             </div>
         {% endif %}
     {% endif %}

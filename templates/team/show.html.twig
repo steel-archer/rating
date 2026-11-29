@@ -7,6 +7,7 @@
 {% endblock %}
 
 {% block body %}
+    {% set showSquads = is_granted('ROLE_PLAYER') %}
     <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;">
         <h1>{{ team.name }} ({{ team.townName }}, {{ team.countryName }})</h1>
         {% if canSubmitCaptainClaim %}
@@ -26,7 +27,7 @@
         </div>
     {% endif %}
 
-    {% if team.squads is not empty %}
+    {% if showSquads and team.squads is not empty %}
         <div class="card">
             <h2>{{ 'team.base_squads'|trans }}</h2>
             <dl>
@@ -42,6 +43,11 @@
         </div>
     {% endif %}
 
+    {% if not showSquads and team.squads is not empty %}
+        <div class="card">
+            {{ include('_squad_hint.html.twig', with_context: false) }}
+        </div>
+    {% endif %}
     {% if team.tournamentCount > 0 %}
         <turbo-frame id="team-tournaments" src="{{ path('team_tournaments', {id: team.id}) }}">
             <p>{{ 'common.loading_tournaments'|trans }}</p>

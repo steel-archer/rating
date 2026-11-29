@@ -51,16 +51,42 @@ class ShowControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees team without squads' => [
             'method' => 'GET',
-            'uri' => '/team/1',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'uri' => static fn(array $objects) => '/team/' . $objects['team_alpha']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertSelectorTextContains('h1', 'Альфа');
+                // base squads and any player names are hidden
+                $text = $crawler->text();
+                static::assertStringNotContainsString('Базові склади', $text);
+                static::assertStringNotContainsString('Шевченко', $text);
+                static::assertStringNotContainsString('Українка', $text);
+                static::assertStringNotContainsString('(к)', $text);
+                static::assertSelectorTextContains('.hint', 'доступні після входу');
+                static::assertCount(1, $crawler->filter('.hint a[href="/connect/google"]'));
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
+                // tournament history is still available
+                static::assertCount(1, $crawler->filter('turbo-frame#team-tournaments'));
+                // anonymous cannot submit a captain claim
+                static::assertCount(0, $crawler->filter('#captain-claim-toggle'));
             },
         ];
 
+        yield 'user without a player sees a hint to link a profile instead of squads' => [
+            'method' => 'GET',
+            'uri' => static fn(array $objects) => '/team/' . $objects['team_alpha']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
+            'loginAs' => 'user_regular',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertSelectorTextContains('.hint', 'після прив’язки профілю гравця');
+                static::assertCount(1, $crawler->filter('.hint a[href="/player-claim"]'));
+                static::assertStringNotContainsString('Шевченко', $crawler->text());
+            },
+        ];
         yield 'show team with squad, captain and tournaments' => [
             'method' => 'GET',
             'uri' => static fn(array $objects) => '/team/' . $objects['team_alpha']->getId(),

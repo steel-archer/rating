@@ -1,0 +1,6 @@
+{# Shown instead of squads to visitors without a linked player. #}
+{% if app.user %}
+    <small class="hint">{{ 'squad.hidden_no_player'|trans }} <a href="{{ path('player_claim_index') }}" data-turbo-frame="_top" data-turbo="false">{{ 'squad.claim_link'|trans }}</a></small>
+{% else %}
+    <small class="hint">{{ 'squad.hidden_anonymous'|trans }} <a href="{{ path('auth_google_start') }}" data-turbo-frame="_top" data-turbo="false">{{ 'auth.login'|trans }}</a></small>
+{% endif %}

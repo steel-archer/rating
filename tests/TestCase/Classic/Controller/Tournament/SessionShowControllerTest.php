@@ -43,15 +43,36 @@ class SessionShowControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
-            'uri' => '/tournament/1/sessions/1',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+        yield 'anonymous sees session results without squads' => [
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_spring']->getId() . '/sessions/' . $objects['session_spring_kyiv']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertSelectorTextContains('h1', 'Весняний кубок');
+                // representative is shown as plain text, without a profile link
+                static::assertStringContainsString('Шевченко Тарас Григорович', $crawler->filter('.card dl')->text());
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
+                static::assertCount(2, $crawler->filter('table tbody tr'));
+                static::assertCount(0, $crawler->filter('[data-toggle-squad], [data-toggle-all-squads], .squad-list'));
+                static::assertCount(0, $crawler->filter('tr.squad-weak'));
             },
         ];
 
+        yield 'anonymous sees a login hint instead of squads while details are hidden' => [
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_detailed']->getId() . '/sessions/' . $objects['session_detailed']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments_detailed.yaml', 'Entity/users.yaml'],
+            'loginAs' => null,
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(0, $crawler->filter('table.results-breakdown'));
+                static::assertCount(2, $crawler->filter('table tbody tr'));
+                static::assertCount(0, $crawler->filter('[data-toggle-squad], [data-toggle-all-squads], .squad-list'));
+                static::assertSelectorTextContains('.hint', 'доступні після входу');
+                static::assertCount(1, $crawler->filter('.hint a[href="/connect/google"]'));
+                static::assertStringNotContainsString('Шевченко', $crawler->filter('table')->text());
+            },
+        ];
         yield 'not found for non-existent session' => [
             'uri' => '/tournament/1/sessions/999999',
             'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],

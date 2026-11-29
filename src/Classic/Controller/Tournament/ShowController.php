@@ -43,9 +43,9 @@ class ShowController extends AbstractController
         $tournament = $tournamentService->get($id);
         $tournamentEntity = $tournamentService->getEntity($id);
 
-        /** @var User $user */
+        /** @var User|null $user */
         $user = $this->getUser();
-        $player = $user->getPlayer();
+        $player = $user?->getPlayer();
 
         // Unpublished tournaments are only visible to organizers (creator and co-organizers) and moderators
         if (!$accessService->isVisible($tournamentEntity, $player, $this->isGranted('ROLE_MODERATOR'))) {

@@ -325,11 +325,11 @@ class TournamentModerationControllerTest extends WebTestCase
             },
         ];
 
-        yield 'show page hidden from regular user for unpublished' => [
+        yield 'show page hidden from user without player for unpublished' => [
             'fixtures' => $fixtures,
             'loginAs' => 'user_regular',
             'action' => static fn(KernelBrowser $client, array $objects) => $client->request('GET', '/tournament/' . $objects['tournament_pending']->getId()),
-            'expectedStatus' => 302,
+            'expectedStatus' => 404,
             'afterCallback' => static function () {
             },
         ];

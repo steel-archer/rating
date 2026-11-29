@@ -51,13 +51,14 @@ class ListControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees venues' => [
             'method' => 'GET',
             'uri' => '/venues/list',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertStringContainsString('Квіз-бар Київ', $crawler->filter('table tbody')->text());
             },
         ];
 

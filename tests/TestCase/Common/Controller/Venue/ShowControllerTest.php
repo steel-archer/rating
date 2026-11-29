@@ -51,13 +51,18 @@ class ShowControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
+        yield 'anonymous sees venue with representative as plain text' => [
             'method' => 'GET',
-            'uri' => '/venue/1',
-            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'uri' => static fn(array $objects) => '/venue/' . $objects['venue_kyiv']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertSelectorTextContains('h1', 'Квіз-бар Київ');
+                $representatives = $crawler->filter('.representatives-list');
+                static::assertStringContainsString('Шевченко', $representatives->text());
+                static::assertCount(0, $representatives->filter('a'));
+                static::assertCount(0, $crawler->filter('a[href^="/player/"]'));
             },
         ];
 

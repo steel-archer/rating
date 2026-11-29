@@ -78,12 +78,14 @@ class ListControllerTest extends WebTestCase
             },
         ];
 
-        yield 'anonymous gets redirect' => [
+        yield 'anonymous sees appeals without submit button' => [
             'fixtures' => self::FIXTURES,
             'loginAs' => null,
             'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_appeal']->getId() . '/appeals',
-            'expectedStatus' => 302,
-            'afterCallback' => static function () {
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                static::assertSelectorExists('table tbody tr');
+                static::assertSelectorNotExists('a.btn');
             },
         ];
 

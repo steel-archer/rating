@@ -41,7 +41,8 @@ fileMatchPattern: 'assets/**|templates/**|*.css|*.twig|eslint.config.js|.styleli
 
 ## Twig
 
-- Шаблони в `templates/`, дзеркалять домени контролерів (`tournament/`, `team/`, `my/`, `moderator/`, `venue/`, `player/`). Спільні партіали — з префіксом `_` (`_pagination.html.twig`, `_player_link.html.twig`, `_contacts_button.html.twig`). Базовий — `base.html.twig`.
+- Шаблони в `templates/`, дзеркалять домени контролерів (`tournament/`, `team/`, `my/`, `moderator/`, `venue/`, `player/`). Спільні партіали — з префіксом `_` (`_pagination.html.twig`, `_player_link.html.twig`, `_contacts_button.html.twig`, `_squad_hint.html.twig`). Базовий — `base.html.twig`.
+- Відкриті для анонімів сторінки: склади команд і посилання на профілі гравців показуються лише за `is_granted('ROLE_PLAYER')` (у шаблонах зазвичай `{% set showSquads = is_granted('ROLE_PLAYER') %}`). `_player_link.html.twig` для аноніма виводить ім'я без посилання; замість прихованих складів виводь `_squad_hint.html.twig`. Не кладай залежне від ролі в кешований DTO: приховування робиться у виводі.
 - У шаблон передавай **лише DTO**, ніколи Entity чи сирий масив (див. `architecture.md`).
 - Інлайн-скрипти потребують CSP-nonce (є Twig-розширення `CspExtension`).
 - Лінт: `docker compose exec app vendor/bin/twig-cs-fixer lint` (повністю).

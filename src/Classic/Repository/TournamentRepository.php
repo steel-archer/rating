@@ -49,6 +49,20 @@ class TournamentRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return list<int>
+     */
+    public function findPublishedIds(): array
+    {
+        return $this->createQueryBuilder('t')
+            ->select('t.id')
+            ->where('t.status = :published')
+            ->setParameter('published', TournamentStatus::Published->value)
+            ->orderBy('t.id')
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
+
+    /**
      * @return list<TournamentListItemDTO>
      */
     public function findForList(TournamentListRequestDTO $requestDto): array

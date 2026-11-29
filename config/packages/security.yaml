@@ -45,8 +45,18 @@ security:
         - { path: ^/moderator, roles: ROLE_MODERATOR }
         - { path: ^/player-claim, roles: ROLE_USER }
         - { path: ^/api/players/suggest, roles: ROLE_USER }
-        - { path: ^/api/towns/suggest, roles: ROLE_USER }
-        - { path: ^/api/countries/suggest, roles: ROLE_USER }
+        # Public read-only pages for anonymous visitors. Only exact GET/HEAD patterns are opened,
+        # so everything else (player profiles and lists, appeal creation, /my, mutations) falls
+        # through to the catch-all below. Squads are hidden for anonymous visitors in templates.
+        - { path: '^/(robots\.txt|sitemap\.xml)$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/api/(towns|countries)/suggest$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/tournaments(/list)?$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/tournament/[1-9]\d*(/(results|detailed|sessions|sessions/list|sessions/[1-9]\d*|disputes|appeals))?$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/tournament/documents/[1-9]\d*/download$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/teams(/list)?$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/team/[1-9]\d*(/tournaments)?$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/venues(/list)?$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: '^/venue/[1-9]\d*(/tournaments)?$', roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
         # Catch-all: all other routes require a linked player
         - { path: ^/, roles: ROLE_PLAYER }
 

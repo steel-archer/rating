@@ -65,6 +65,18 @@ class DisputesControllerTest extends WebTestCase
             'expectedStatus' => 200,
         ];
 
+        yield 'anonymous can view published tournament disputes' => [
+            'fixtures' => self::FIXTURES,
+            'loginAs' => null,
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_dispute']->getId() . '/disputes',
+            'expectedStatus' => 200,
+        ];
+        yield 'anonymous is redirected to login when details hidden' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/disputes_hidden.yaml'],
+            'loginAs' => null,
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_dispute_hidden']->getId() . '/disputes',
+            'expectedStatus' => 302,
+        ];
         yield 'non-official denied when details hidden' => [
             'fixtures' => ['Entity/base.yaml', 'Entity/disputes_hidden.yaml'],
             'loginAs' => 'user_dispute_hidden_other',

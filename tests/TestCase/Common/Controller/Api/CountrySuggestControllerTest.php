@@ -41,12 +41,14 @@ class CountrySuggestControllerTest extends WebTestCase
      */
     public static function dataProvider(): iterable
     {
-        yield 'anonymous gets redirected' => [
-            'uri' => '/api/countries/suggest?q=test',
+        yield 'anonymous can suggest countries' => [
+            'uri' => '/api/countries/suggest?q=%D0%A3%D0%BA%D1%80',
             'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
             'loginAs' => null,
-            'expectedStatus' => 302,
+            'expectedStatus' => 200,
             'afterCallback' => static function ($client, array $objects) {
+                $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertGreaterThanOrEqual(1, count($data));
             },
         ];
 
