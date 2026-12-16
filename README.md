@@ -271,6 +271,12 @@ docker compose exec app composer audit
 docker compose exec app symfony security:check
 ```
 
+Оновлення пакетів, для яких `composer audit` знайшов вразливості. Якщо composer не може оновити пакети без зміни їхніх залежностей, скрипт повторює спробу з `-W` і наприкінці повторно запускає `composer audit`. Він змінює `composer.lock` і може підняти обмеження версій у `composer.json`, тож після нього запустіть лінтери й тести:
+
+```bash
+docker compose exec app bin/fix-audit.sh
+```
+
 Усі перевірки якості (окрім тестів) одним скриптом:
 
 ```bash
@@ -290,6 +296,14 @@ docker compose exec app symfony security:check
 
 ```bash
 docker compose exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /docker-entrypoint-initdb.d/init-test-db.sql'
+```
+
+**З'явилася тека `src/var` і сайт падає з `Expected to find class "App\var\cache\..."`:**
+Symfony шукає корінь проєкту за файлом `composer.json`. Якщо запит прийшов саме тоді, коли цього файлу тимчасово не було (наприклад, під час `git checkout` чи `git reset`), кеш створюється в `src/var`. Видаліть теку й очистіть кеш:
+
+```bash
+rm -rf src/var
+docker compose exec app php bin/console cache:clear
 ```
 
 **PHPCS видає сотні `End of line character is invalid` (Windows):**

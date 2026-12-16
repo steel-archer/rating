@@ -107,6 +107,7 @@
   `docker compose exec app php -d memory_limit=512M bin/console doctrine:fixtures:load --append --no-interaction`
 * Надання прав адміністратора: `docker compose exec app php bin/console app:promote-admin your-email@gmail.com`
 * Оновлення після `git pull` (залежності + міграції + очистка кешу): `./bin/update.sh`
+* Оновлення залежностей із вразливостями з `composer audit`: `docker compose exec app bin/fix-audit.sh`
 * Генерування JS-перекладів: `docker compose exec app php bin/console app:generate-translations`
 
 ### Команди перевірки якості
