@@ -121,7 +121,7 @@
 * Усі тести: `./bin/test.sh`
 * Тести з покриттям коду: `./bin/test.sh --coverage-html coverage --coverage-clover var/coverage/clover.xml`
 * Запуск конкретного тесту: `./bin/test.sh --filter=testBlockedUser`
-* Перевірка безпеки залежностей: `docker compose exec app composer audit` та `docker compose exec app symfony security:check`
+* Перевірка безпеки залежностей: `docker compose exec app composer audit`
 * Усі перевірки якості (окрім тестів) одним скриптом: `./bin/lint.sh`
 
 ## Кешування

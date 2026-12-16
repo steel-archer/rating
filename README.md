@@ -268,7 +268,6 @@ docker compose exec app vendor/bin/twig-cs-fixer lint
 
 ```bash
 docker compose exec app composer audit
-docker compose exec app symfony security:check
 ```
 
 Оновлення пакетів, для яких `composer audit` знайшов вразливості. Якщо composer не може оновити пакети без зміни їхніх залежностей, скрипт повторює спробу з `-W` і наприкінці повторно запускає `composer audit`. Він змінює `composer.lock` і може підняти обмеження версій у `composer.json`, тож після нього запустіть лінтери й тести:

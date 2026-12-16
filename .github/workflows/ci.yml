@@ -151,13 +151,6 @@ jobs:
         continue-on-error: true
         run: docker compose exec app composer audit
 
-      - name: Symfony security check
-        id: security_check
-        continue-on-error: true
-        run: |
-          docker compose exec app composer audit
-          docker compose exec app symfony security:check
-
       - name: Gitleaks
         id: gitleaks
         continue-on-error: true
@@ -213,7 +206,6 @@ jobs:
           echo "Stylelint: ${{ steps.stylelint.outcome }}"
           echo "TwigCS: ${{ steps.twigcs.outcome }}"
           echo "Composer audit: ${{ steps.composer_audit.outcome }}"
-          echo "Security check: ${{ steps.security_check.outcome }}"
           echo "Gitleaks: ${{ steps.gitleaks.outcome }}"
           if [[ "${{ steps.phpcs.outcome }}" == "failure" || \
                 "${{ steps.phpstan.outcome }}" == "failure" || \
@@ -222,7 +214,6 @@ jobs:
                 "${{ steps.stylelint.outcome }}" == "failure" || \
                 "${{ steps.twigcs.outcome }}" == "failure" || \
                 "${{ steps.composer_audit.outcome }}" == "failure" || \
-                "${{ steps.security_check.outcome }}" == "failure" || \
                 "${{ steps.gitleaks.outcome }}" == "failure" ]]; then
             echo "::error::One or more checks failed"
             exit 1
