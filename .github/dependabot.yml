@@ -1,0 +1,48 @@
+version: 2
+
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Symfony packages are pinned to 8.1.*, so only patch updates are expected here.
+      symfony:
+        patterns:
+          - "symfony/*"
+        update-types:
+          - minor
+          - patch
+      # Everything else: minor and patch updates in one PR.
+      composer-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    # Major updates are not grouped, so each one gets its own PR.
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates of all (including transitive) npm packages in one PR.
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    # Major updates are not grouped, so each one gets its own PR.
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
