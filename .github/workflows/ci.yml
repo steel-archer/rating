@@ -28,7 +28,7 @@ jobs:
       - name: Show environment
         uses: hmarr/debug-action@v3
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
