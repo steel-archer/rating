@@ -12,7 +12,7 @@
         "doctrine/doctrine-bundle": "^3.4.2",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.6.8",
-        "giggsey/libphonenumber-for-php": "^9.0.37",
+        "giggsey/libphonenumber-for-php": "^9.0.46",
         "knpuniversity/oauth2-client-bundle": "^2.20.2",
         "league/oauth2-google": "^5.0",
         "phpdocumentor/reflection-docblock": "^6.0.3",
@@ -53,7 +53,7 @@
         "symfony/yaml": "8.1.*",
         "twig/extra-bundle": "^3.24",
         "twig/string-extra": "^3.24",
-        "twig/twig": "^3.31.1"
+        "twig/twig": "^3.32.1"
     },
     "config": {
         "allow-plugins": {
