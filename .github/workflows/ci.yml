@@ -159,6 +159,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+      - name: Trivy image scan
+        id: trivy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.RATING_APP_IMAGE }}:latest
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+
       - name: Push images
         if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
         run: |
@@ -207,6 +218,7 @@ jobs:
           echo "TwigCS: ${{ steps.twigcs.outcome }}"
           echo "Composer audit: ${{ steps.composer_audit.outcome }}"
           echo "Gitleaks: ${{ steps.gitleaks.outcome }}"
+          echo "Trivy: ${{ steps.trivy.outcome }}"
           if [[ "${{ steps.phpcs.outcome }}" == "failure" || \
                 "${{ steps.phpstan.outcome }}" == "failure" || \
                 "${{ steps.phpunit.outcome }}" == "failure" || \
@@ -214,7 +226,8 @@ jobs:
                 "${{ steps.stylelint.outcome }}" == "failure" || \
                 "${{ steps.twigcs.outcome }}" == "failure" || \
                 "${{ steps.composer_audit.outcome }}" == "failure" || \
-                "${{ steps.gitleaks.outcome }}" == "failure" ]]; then
+                "${{ steps.gitleaks.outcome }}" == "failure" || \
+                "${{ steps.trivy.outcome }}" == "failure" ]]; then
             echo "::error::One or more checks failed"
             exit 1
           fi
