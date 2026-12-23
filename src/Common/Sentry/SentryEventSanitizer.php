@@ -176,6 +176,5 @@ final class SentryEventSanitizer
         $normalized = strtolower($key);
 
         return array_any(self::SENSITIVE_KEYS, fn($needle) => str_contains($normalized, $needle));
-
     }
 }
