@@ -3,9 +3,9 @@ ARG PHP_VER=8.5.14
 ARG COMPOSER_VER=2.11
 ARG SYMFONY_CLI_VER=5.23.0
 ARG NODE_VER=26.15.1
-ARG PIE_VER=1.4.10
+ARG PIE_VER=1.6.4
 # SHA256 of pie.phar for the pinned PIE_VER (verify integrity of the download).
-ARG PIE_PHAR_SHA256=b88792235c8e80be568436d4cb043b49fd1869c89b64e83d23e2882ae19d70a8
+ARG PIE_PHAR_SHA256=16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d
 ARG PHP_USER=www-data
 
 # WORKDIR /var/www/html is set in php image
