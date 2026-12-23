@@ -8,9 +8,12 @@ use App\Common\Sentry\SentryEventSanitizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Sentry\Event;
+use Sentry\UserDataBag;
 
 class SentryEventSanitizerTest extends TestCase
 {
+    private const string SECRET = 'test-secret';
+
     /**
      * @param array<string, mixed> $request
      * @param array<string, mixed> $expected
@@ -21,7 +24,7 @@ class SentryEventSanitizerTest extends TestCase
         $event = Event::createEvent();
         $event->setRequest($request);
 
-        $result = (new SentryEventSanitizer())($event);
+        $result = new SentryEventSanitizer(self::SECRET)($event);
 
         $this->assertSame($expected, $result->getRequest());
     }
@@ -173,8 +176,64 @@ class SentryEventSanitizerTest extends TestCase
     {
         $event = Event::createEvent();
 
-        $result = (new SentryEventSanitizer())($event);
+        $result = new SentryEventSanitizer(self::SECRET)($event);
 
         $this->assertSame([], $result->getRequest());
+        $this->assertNull($result->getUser());
+    }
+
+    public function testUserEmailIsReplacedWithHashAndIpIsKept(): void
+    {
+        $event = Event::createEvent();
+        $event->setUser(new UserDataBag('user@example.org', 'user@example.org', '203.0.113.7', 'user@example.org'));
+
+        $user = new SentryEventSanitizer(self::SECRET)($event)->getUser();
+
+        $this->assertNotNull($user);
+        $this->assertSame('a37c7fac128d3900', $user->getId());
+        $this->assertNull($user->getEmail());
+        $this->assertNull($user->getUsername());
+        $this->assertSame('203.0.113.7', $user->getIpAddress());
+    }
+
+    public function testSameUserGetsSameHashAndDifferentUsersDiffer(): void
+    {
+        $sanitizer = new SentryEventSanitizer(self::SECRET);
+
+        $first = Event::createEvent();
+        $first->setUser(new UserDataBag('user@example.org'));
+        $second = Event::createEvent();
+        $second->setUser(new UserDataBag('user@example.org'));
+        $other = Event::createEvent();
+        $other->setUser(new UserDataBag('admin@example.org'));
+
+        $this->assertSame('a37c7fac128d3900', $sanitizer($first)->getUser()?->getId());
+        $this->assertSame('a37c7fac128d3900', $sanitizer($second)->getUser()?->getId());
+        $this->assertSame('4d74f77b70510aae', $sanitizer($other)->getUser()?->getId());
+    }
+
+    public function testAnonymousUserKeepsIpAndHasNoId(): void
+    {
+        $event = Event::createEvent();
+        $event->setUser(UserDataBag::createFromUserIpAddress('203.0.113.7'));
+
+        $user = new SentryEventSanitizer(self::SECRET)($event)->getUser();
+
+        $this->assertNotNull($user);
+        $this->assertNull($user->getId());
+        $this->assertSame('203.0.113.7', $user->getIpAddress());
+    }
+
+    public function testImpersonatorUsernameIsReplacedWithHash(): void
+    {
+        $user = new UserDataBag('user@example.org');
+        $user->setMetadata('impersonator_username', 'admin@example.org');
+        $event = Event::createEvent();
+        $event->setUser($user);
+
+        $result = new SentryEventSanitizer(self::SECRET)($event)->getUser();
+
+        $this->assertNotNull($result);
+        $this->assertSame('4d74f77b70510aae', $result->getMetadata()['impersonator_username']);
     }
 }
