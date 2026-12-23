@@ -53,7 +53,7 @@ final readonly class RatingApiClient
     }
 
     /**
-     * Results of all teams including rosters, answer masks and controversials.
+     * Results of all teams including squads, answer masks and controversials.
      * All pages are merged into one list.
      *
      * @param positive-int $tournamentId
