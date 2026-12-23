@@ -41,7 +41,7 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
 
   db:
-    image: mysql:9.3
+    image: mysql:9.7
     ports:
       - "3306:3306"
     environment:
