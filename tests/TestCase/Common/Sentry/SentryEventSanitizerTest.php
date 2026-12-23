@@ -179,61 +179,106 @@ class SentryEventSanitizerTest extends TestCase
         $result = new SentryEventSanitizer(self::SECRET)($event);
 
         $this->assertSame([], $result->getRequest());
-        $this->assertNull($result->getUser());
     }
 
-    public function testUserEmailIsReplacedWithHashAndIpIsKept(): void
+    /**
+     * @param array{id: string|null, email: string|null, username: string|null, ip: string|null, metadata: array<string, mixed>}|null $expected
+     */
+    #[DataProvider('userProvider')]
+    public function testUserIsSanitized(?UserDataBag $user, ?array $expected): void
     {
-        $event = Event::createEvent();
-        $event->setUser(new UserDataBag('user@example.org', 'user@example.org', '203.0.113.7', 'user@example.org'));
-
-        $user = new SentryEventSanitizer(self::SECRET)($event)->getUser();
-
-        $this->assertNotNull($user);
-        $this->assertSame('a37c7fac128d3900', $user->getId());
-        $this->assertNull($user->getEmail());
-        $this->assertNull($user->getUsername());
-        $this->assertSame('203.0.113.7', $user->getIpAddress());
-    }
-
-    public function testSameUserGetsSameHashAndDifferentUsersDiffer(): void
-    {
-        $sanitizer = new SentryEventSanitizer(self::SECRET);
-
-        $first = Event::createEvent();
-        $first->setUser(new UserDataBag('user@example.org'));
-        $second = Event::createEvent();
-        $second->setUser(new UserDataBag('user@example.org'));
-        $other = Event::createEvent();
-        $other->setUser(new UserDataBag('admin@example.org'));
-
-        $this->assertSame('a37c7fac128d3900', $sanitizer($first)->getUser()?->getId());
-        $this->assertSame('a37c7fac128d3900', $sanitizer($second)->getUser()?->getId());
-        $this->assertSame('4d74f77b70510aae', $sanitizer($other)->getUser()?->getId());
-    }
-
-    public function testAnonymousUserKeepsIpAndHasNoId(): void
-    {
-        $event = Event::createEvent();
-        $event->setUser(UserDataBag::createFromUserIpAddress('203.0.113.7'));
-
-        $user = new SentryEventSanitizer(self::SECRET)($event)->getUser();
-
-        $this->assertNotNull($user);
-        $this->assertNull($user->getId());
-        $this->assertSame('203.0.113.7', $user->getIpAddress());
-    }
-
-    public function testImpersonatorUsernameIsReplacedWithHash(): void
-    {
-        $user = new UserDataBag('user@example.org');
-        $user->setMetadata('impersonator_username', 'admin@example.org');
         $event = Event::createEvent();
         $event->setUser($user);
 
         $result = new SentryEventSanitizer(self::SECRET)($event)->getUser();
 
+        if ($expected === null) {
+            $this->assertNull($result);
+
+            return;
+        }
+
         $this->assertNotNull($result);
-        $this->assertSame('4d74f77b70510aae', $result->getMetadata()['impersonator_username']);
+        $this->assertSame(
+            $expected,
+            [
+                'id' => $result->getId(),
+                'email' => $result->getEmail(),
+                'username' => $result->getUsername(),
+                'ip' => $result->getIpAddress(),
+                'metadata' => $result->getMetadata(),
+            ],
+        );
+    }
+
+    /**
+     * Hash values are HMAC-SHA256 of the identifier with the test secret, first 16 hex chars.
+     *
+     * @return iterable<string, array{UserDataBag|null, array<string, mixed>|null}>
+     */
+    public static function userProvider(): iterable
+    {
+        yield 'e-mail id is hashed, contact fields are dropped, IP is kept' => [
+            new UserDataBag('user@example.org', 'user@example.org', '203.0.113.7', 'user@example.org'),
+            [
+                'id' => 'a37c7fac128d3900',
+                'email' => null,
+                'username' => null,
+                'ip' => '203.0.113.7',
+                'metadata' => [],
+            ],
+        ];
+
+        yield 'the same e-mail always gives the same hash' => [
+            new UserDataBag('user@example.org'),
+            [
+                'id' => 'a37c7fac128d3900',
+                'email' => null,
+                'username' => null,
+                'ip' => null,
+                'metadata' => [],
+            ],
+        ];
+
+        yield 'another e-mail gives another hash' => [
+            new UserDataBag('admin@example.org'),
+            [
+                'id' => '4d74f77b70510aae',
+                'email' => null,
+                'username' => null,
+                'ip' => null,
+                'metadata' => [],
+            ],
+        ];
+
+        yield 'anonymous user keeps the IP and has no id' => [
+            UserDataBag::createFromUserIpAddress('203.0.113.7'),
+            [
+                'id' => null,
+                'email' => null,
+                'username' => null,
+                'ip' => '203.0.113.7',
+                'metadata' => [],
+            ],
+        ];
+
+        $withImpersonator = new UserDataBag('user@example.org');
+        $withImpersonator->setMetadata('impersonator_username', 'admin@example.org');
+
+        yield 'impersonator username is hashed' => [
+            $withImpersonator,
+            [
+                'id' => 'a37c7fac128d3900',
+                'email' => null,
+                'username' => null,
+                'ip' => null,
+                'metadata' => ['impersonator_username' => '4d74f77b70510aae'],
+            ],
+        ];
+
+        yield 'event without a user is left untouched' => [
+            null,
+            null,
+        ];
     }
 }

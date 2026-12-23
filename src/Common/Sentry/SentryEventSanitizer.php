@@ -8,9 +8,6 @@ use Sentry\Event;
 use Sentry\EventHint;
 use Sentry\UserDataBag;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use function in_array;
-use function is_array;
-use function is_string;
 
 /**
  * Scrubs sensitive data from every event before it leaves for Sentry.
