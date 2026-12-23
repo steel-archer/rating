@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 ARG PHP_VER=8.5.14
 ARG COMPOSER_VER=2.11
-ARG SYMFONY_CLI_VER=v5.17
+ARG SYMFONY_CLI_VER=5.23.0
 ARG NODE_VER=26.15.1
 ARG PIE_VER=1.4.10
 # SHA256 of pie.phar for the pinned PIE_VER (verify integrity of the download).
