@@ -2,6 +2,7 @@
 ARG PHP_VER=8.5.14
 ARG COMPOSER_VER=2.9
 ARG SYMFONY_CLI_VER=v5.17
+ARG NODE_VER=26.15.1
 ARG PIE_VER=1.4.10
 # SHA256 of pie.phar for the pinned PIE_VER (verify integrity of the download).
 ARG PIE_PHAR_SHA256=b88792235c8e80be568436d4cb043b49fd1869c89b64e83d23e2882ae19d70a8
@@ -37,6 +38,8 @@ FROM composer:${COMPOSER_VER} AS composer-pinned
 
 FROM ghcr.io/symfony-cli/symfony-cli:${SYMFONY_CLI_VER} AS symfony-cli-pinned
 
+FROM node:${NODE_VER}-trixie-slim AS node-pinned
+
 FROM php-base AS php-base-with-composer
 COPY --link --from=composer-pinned /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_PROCESS_TIMEOUT=600
@@ -63,10 +66,15 @@ ENV APP_DEBUG=1
 COPY --link \
     --from=symfony-cli-pinned \
     /usr/local/bin/symfony /usr/local/bin/symfony
+# Node.js is needed only for ESLint and Stylelint (Debian's nodejs package is too old for them).
+COPY --link --from=node-pinned /usr/local/bin/node /usr/local/bin/node
+COPY --link --from=node-pinned /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 # Install PCOV via PIE (the official replacement for the deprecated PECL).
 # The pinned pie.phar is verified against its published SHA256 before use.
 RUN --mount=type=cache,target=/var/cache/apt apt-get update \
-    && apt-get install -y git unzip curl nodejs npm mc nano \
+    && apt-get install -y git unzip curl mc nano \
     && curl -fL --output /usr/local/bin/pie "https://github.com/php/pie/releases/download/${PIE_VER}/pie.phar" \
     && echo "${PIE_PHAR_SHA256}  /usr/local/bin/pie" | sha256sum --check --strict \
     && chmod +x /usr/local/bin/pie \
