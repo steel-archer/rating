@@ -42,7 +42,6 @@ services:
     # the "sentry_breadcrumbs" handler in config/packages/monolog.yaml.
     Sentry\Monolog\BreadcrumbHandler:
         arguments:
-            $hub: '@Sentry\State\HubInterface'
             $level: !php/const Monolog\Level::Info
 
     App\Common\EventSubscriber\RateLimitSubscriber:

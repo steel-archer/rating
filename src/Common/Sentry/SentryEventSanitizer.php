@@ -6,19 +6,27 @@ namespace App\Common\Sentry;
 
 use Sentry\Event;
 use Sentry\EventHint;
+use Sentry\UserDataBag;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Scrubs sensitive data from every event before it leaves for Sentry.
  *
- * Wired as the `before_send` (and `before_send_transaction`) callback in
- * config/packages/sentry.yaml. With send_default_pii enabled the SDK collects
- * request cookies, headers and bodies verbatim, so this callback masks the
- * parts that must never reach a third-party service: session/auth cookies,
- * credential headers and personal contact fields submitted in request bodies.
+ * Wired as the `before_send` callback in config/packages/sentry.yaml.
+ * The SDK collects request headers and bodies as configured by
+ * `data_collection`, and the user identifier (the e-mail), so this callback
+ * masks the parts that must never reach a third-party service: session/auth
+ * cookies, credential headers, personal contact fields submitted in request
+ * bodies and the user's e-mail. The client IP address is kept on purpose.
  */
 final class SentryEventSanitizer
 {
     private const string MASK = '[Filtered]';
+
+    /**
+     * Length of the hex digest that replaces user identifiers.
+     */
+    private const int PSEUDONYM_LENGTH = 16;
 
     /**
      * Request/POST keys whose values are secrets or personal data. Matched
@@ -50,6 +58,12 @@ final class SentryEventSanitizer
         'x-xsrf-token',
     ];
 
+    public function __construct(
+        #[Autowire('%kernel.secret%')]
+        private readonly string $secret,
+    ) {
+    }
+
     public function __invoke(Event $event, ?EventHint $hint = null): Event
     {
         $request = $event->getRequest();
@@ -58,7 +72,43 @@ final class SentryEventSanitizer
             $event->setRequest($this->sanitizeRequest($request));
         }
 
+        $user = $event->getUser();
+
+        if ($user !== null) {
+            $event->setUser($this->sanitizeUser($user));
+        }
+
         return $event;
+    }
+
+    /**
+     * Replaces the user identifier (the e-mail) with a keyed hash, so that
+     * "users impacted" stays meaningful, and drops direct contact fields.
+     * The IP address is left untouched.
+     */
+    private function sanitizeUser(UserDataBag $user): UserDataBag
+    {
+        $userId = $user->getId();
+
+        if ($userId !== null && $userId !== '') {
+            $user->setId($this->pseudonymize((string) $userId));
+        }
+
+        $user->setEmail(null);
+        $user->setUsername(null);
+
+        $impersonator = $user->getMetadata()['impersonator_username'] ?? null;
+
+        if (is_string($impersonator) && $impersonator !== '') {
+            $user->setMetadata('impersonator_username', $this->pseudonymize($impersonator));
+        }
+
+        return $user;
+    }
+
+    private function pseudonymize(string $value): string
+    {
+        return substr(hash_hmac('sha256', $value, $this->secret), 0, self::PSEUDONYM_LENGTH);
     }
 
     /**
@@ -69,12 +119,10 @@ final class SentryEventSanitizer
     private function sanitizeRequest(array $request): array
     {
         // Cookies always carry the session id and remember-me token: drop them.
-        unset($request['cookies']);
-
         // The query string may embed tokens; it is rarely useful for triage.
-        unset($request['query_string']);
+        unset($request['cookies'], $request['query_string']);
 
-        if (isset($request['headers']) && \is_array($request['headers'])) {
+        if (isset($request['headers']) && is_array($request['headers'])) {
             $request['headers'] = $this->sanitizeHeaders($request['headers']);
         }
 
@@ -93,7 +141,7 @@ final class SentryEventSanitizer
     private function sanitizeHeaders(array $headers): array
     {
         foreach ($headers as $name => $value) {
-            if (\in_array(strtolower((string) $name), self::SENSITIVE_HEADERS, true)) {
+            if (in_array(strtolower((string) $name), self::SENSITIVE_HEADERS, true)) {
                 $headers[$name] = self::MASK;
             }
         }
@@ -106,12 +154,12 @@ final class SentryEventSanitizer
      */
     private function sanitizeValue(mixed $value): mixed
     {
-        if (!\is_array($value)) {
+        if (!is_array($value)) {
             return $value;
         }
 
         foreach ($value as $key => $item) {
-            if (\is_string($key) && $this->isSensitiveKey($key)) {
+            if (is_string($key) && $this->isSensitiveKey($key)) {
                 $value[$key] = self::MASK;
 
                 continue;
@@ -127,12 +175,6 @@ final class SentryEventSanitizer
     {
         $normalized = strtolower($key);
 
-        foreach (self::SENSITIVE_KEYS as $needle) {
-            if (str_contains($normalized, $needle)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::SENSITIVE_KEYS, fn($needle) => str_contains($normalized, $needle));
     }
 }

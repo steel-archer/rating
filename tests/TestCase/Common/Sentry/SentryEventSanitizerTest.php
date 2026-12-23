@@ -8,9 +8,12 @@ use App\Common\Sentry\SentryEventSanitizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Sentry\Event;
+use Sentry\UserDataBag;
 
 class SentryEventSanitizerTest extends TestCase
 {
+    private const string SECRET = 'test-secret';
+
     /**
      * @param array<string, mixed> $request
      * @param array<string, mixed> $expected
@@ -21,7 +24,7 @@ class SentryEventSanitizerTest extends TestCase
         $event = Event::createEvent();
         $event->setRequest($request);
 
-        $result = (new SentryEventSanitizer())($event);
+        $result = new SentryEventSanitizer(self::SECRET)($event);
 
         $this->assertSame($expected, $result->getRequest());
     }
@@ -173,8 +176,109 @@ class SentryEventSanitizerTest extends TestCase
     {
         $event = Event::createEvent();
 
-        $result = (new SentryEventSanitizer())($event);
+        $result = new SentryEventSanitizer(self::SECRET)($event);
 
         $this->assertSame([], $result->getRequest());
+    }
+
+    /**
+     * @param array{id: string|null, email: string|null, username: string|null, ip: string|null, metadata: array<string, mixed>}|null $expected
+     */
+    #[DataProvider('userProvider')]
+    public function testUserIsSanitized(?UserDataBag $user, ?array $expected): void
+    {
+        $event = Event::createEvent();
+        $event->setUser($user);
+
+        $result = new SentryEventSanitizer(self::SECRET)($event)->getUser();
+
+        if ($expected === null) {
+            $this->assertNull($result);
+
+            return;
+        }
+
+        $this->assertNotNull($result);
+        $this->assertSame(
+            $expected,
+            [
+                'id' => $result->getId(),
+                'email' => $result->getEmail(),
+                'username' => $result->getUsername(),
+                'ip' => $result->getIpAddress(),
+                'metadata' => $result->getMetadata(),
+            ],
+        );
+    }
+
+    /**
+     * Hash values are HMAC-SHA256 of the identifier with the test secret, first 16 hex chars.
+     *
+     * @return iterable<string, array{UserDataBag|null, array<string, mixed>|null}>
+     */
+    public static function userProvider(): iterable
+    {
+        yield 'e-mail id is hashed, contact fields are dropped, IP is kept' => [
+            new UserDataBag('user@example.org', 'user@example.org', '203.0.113.7', 'user@example.org'),
+            [
+                'id' => 'a37c7fac128d3900',
+                'email' => null,
+                'username' => null,
+                'ip' => '203.0.113.7',
+                'metadata' => [],
+            ],
+        ];
+
+        yield 'the same e-mail always gives the same hash' => [
+            new UserDataBag('user@example.org'),
+            [
+                'id' => 'a37c7fac128d3900',
+                'email' => null,
+                'username' => null,
+                'ip' => null,
+                'metadata' => [],
+            ],
+        ];
+
+        yield 'another e-mail gives another hash' => [
+            new UserDataBag('admin@example.org'),
+            [
+                'id' => '4d74f77b70510aae',
+                'email' => null,
+                'username' => null,
+                'ip' => null,
+                'metadata' => [],
+            ],
+        ];
+
+        yield 'anonymous user keeps the IP and has no id' => [
+            UserDataBag::createFromUserIpAddress('203.0.113.7'),
+            [
+                'id' => null,
+                'email' => null,
+                'username' => null,
+                'ip' => '203.0.113.7',
+                'metadata' => [],
+            ],
+        ];
+
+        $withImpersonator = new UserDataBag('user@example.org');
+        $withImpersonator->setMetadata('impersonator_username', 'admin@example.org');
+
+        yield 'impersonator username is hashed' => [
+            $withImpersonator,
+            [
+                'id' => 'a37c7fac128d3900',
+                'email' => null,
+                'username' => null,
+                'ip' => null,
+                'metadata' => ['impersonator_username' => '4d74f77b70510aae'],
+            ],
+        ];
+
+        yield 'event without a user is left untouched' => [
+            null,
+            null,
+        ];
     }
 }

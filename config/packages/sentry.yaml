@@ -7,9 +7,22 @@ sentry:
         # Tags each event with dev/test/prod so environments stay separable
         # even though the configuration is shared.
         environment: '%kernel.environment%'
-        # Send request bodies and user context to help with debugging.
-        # Sensitive fields are masked by the before_send callback below.
-        send_default_pii: true
+        # Restrictive data collection: only what helps with debugging.
+        # Sensitive values are additionally masked by the before_send callback below.
+        data_collection:
+            # Client IP (resolved via trusted proxies) and the user identifier.
+            # The identifier is the e-mail, so the callback below replaces it
+            # with an opaque hash before the event leaves.
+            user_info: true
+            cookies:
+                mode: off
+            # Request bodies only, no responses.
+            http_bodies: [incomingRequest]
+            gen_ai:
+                inputs: false
+                outputs: false
+            database_query_data: false
+            queues: false
         # Performance tracing is disabled: the free plan has a small quota
         # and error monitoring alone covers current needs. Raise this
         # (e.g. 0.2) later if distributed tracing becomes useful.
