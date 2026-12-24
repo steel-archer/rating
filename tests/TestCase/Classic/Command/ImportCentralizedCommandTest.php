@@ -640,9 +640,15 @@ class ImportCentralizedCommandTest extends KernelTestCase
         $newcomer = $entityManager->getRepository(Player::class)->findOneBy(['lastName' => 'Новак']);
         self::assertSame('Київ', $newcomer?->getTown()?->getName());
 
-        // The second run changes nothing.
+        // The import runs once: a second run is refused unless it is asked for on purpose.
         $entityManager->clear();
-        $second = $this->runImport([]);
+        $refused = $this->runImport([]);
+        self::assertSame(Command::FAILURE, $refused->getStatusCode(), $refused->getDisplay());
+        self::assertStringContainsString('is already in the database', (string) preg_replace('/\s+/', ' ', $refused->getDisplay()));
+        self::assertSame($counts, $this->countRecords($entityManager));
+
+        // The second run with --update changes nothing.
+        $second = $this->runImport(['--update' => true]);
         self::assertSame(Command::SUCCESS, $second->getStatusCode(), $second->getDisplay());
         self::assertSame($counts, $this->countRecords($entityManager));
     }
@@ -688,7 +694,7 @@ class ImportCentralizedCommandTest extends KernelTestCase
         self::assertSame(1, $entityManager->getRepository(Team::class)->findOneBy(['name' => 'Мінус один'])?->getId());
         self::assertStringContainsString('"Немає такої" (id 50) from team-ids.csv is not in this import', (string) preg_replace('/\s+/', ' ', $result->getDisplay()));
 
-        $repeat = $this->runImport([]);
+        $repeat = $this->runImport(['--update' => true]);
         self::assertSame(Command::SUCCESS, $repeat->getStatusCode(), $repeat->getDisplay());
         self::assertSame(2, $entityManager->getRepository(Team::class)->count(['name' => ['Номер 6', 'Мінус один']]));
     }

@@ -10,6 +10,7 @@ use App\Classic\Import\DTO\RatingPersonDTO;
 use App\Classic\Import\DTO\RatingPlayerMappingDTO;
 use App\Classic\Import\Rating\RatingPlayerResolver;
 use App\Classic\Import\Rating\UkrainianNameTranslator;
+use App\Classic\Import\Text\StringSimilarity;
 use PHPUnit\Framework\TestCase;
 
 class RatingPlayerResolverTest extends TestCase
@@ -99,6 +100,18 @@ class RatingPlayerResolverTest extends TestCase
         self::assertSame('Новак Петро Іванович', $result->players[2]->name->fullName());
     }
 
+    public function testNewPlayerWithAnExactNameIsTheExistingPlayerWithThatName(): void
+    {
+        $result = $this->resolver()->resolve(
+            [new RatingPersonDTO(1, 'Кошелюк', 'Валентина', 'Викторовна')],
+            [new ExistingPlayerDTO(7, new PersonNameDTO('Кошелюк-Леськів', 'Валентина', null))],
+            [1 => new RatingPlayerMappingDTO(1, null, new PersonNameDTO('Кошелюк-Леськів', 'Валентина', 'Вікторівна'))],
+        );
+
+        self::assertSame(7, $result->players[1]->existingId);
+        self::assertSame('Кошелюк-Леськів Валентина Вікторівна', $result->players[1]->name->fullName());
+    }
+
     public function testMappingToAMissingPlayerIsAProblem(): void
     {
         $result = $this->resolver()->resolve(
@@ -142,6 +155,56 @@ class RatingPlayerResolverTest extends TestCase
         self::assertSame('Новак Петро', $result->players[1]->name->fullName());
     }
 
+    public function testSimilarNameOfAPlayerOfTheSameTeamIsTheSamePlayer(): void
+    {
+        $result = $this->resolver()->resolve(
+            [
+                new RatingPersonDTO(1, 'Лобунько', 'Игорь', 'Яковлевич'),
+                new RatingPersonDTO(2, 'Олейник', 'Глеб', 'Георгиевич'),
+                new RatingPersonDTO(3, 'Пастухов', 'Сергей', 'Юрьевич'),
+            ],
+            [
+                new ExistingPlayerDTO(10, new PersonNameDTO('Лобунько', 'Ігор', 'Якович')),
+                new ExistingPlayerDTO(11, new PersonNameDTO('Олійник', 'Гліб', null)),
+                new ExistingPlayerDTO(12, new PersonNameDTO('Пастухов', 'Сергій', 'Юрович')),
+            ],
+            [],
+            [1 => ['Каїсса'], 2 => ['Каїсса'], 3 => ['Каїсса']],
+            [10 => ['Каїсса'], 11 => ['Каїсса'], 12 => ['Каїсса']],
+        );
+
+        self::assertSame([], $result->problems);
+        self::assertSame([10, 11, 12], [$result->players[1]->existingId, $result->players[2]->existingId, $result->players[3]->existingId]);
+        // The first one sounds exactly like the player of the database, the other two are taken for similarity.
+        self::assertCount(2, $result->warnings);
+        self::assertStringContainsString('similar name, same team', $result->warnings[0]);
+    }
+
+    public function testSimilarNameOfAPlayerOfAnotherTeamIsAnotherPlayer(): void
+    {
+        $result = $this->resolver()->resolve(
+            [new RatingPersonDTO(1, 'Олейник', 'Глеб', null)],
+            [new ExistingPlayerDTO(10, new PersonNameDTO('Олійник', 'Гліб', null))],
+            [],
+            [1 => ['Інша команда']],
+            [10 => ['Каїсса']],
+        );
+
+        self::assertNull($result->players[1]->existingId);
+    }
+
+    public function testSimilarNewPlayersOfTheSameTeamAreOnePlayer(): void
+    {
+        $result = $this->resolver()->resolve(
+            [new RatingPersonDTO(1, 'Супрун', 'Евгений', null), new RatingPersonDTO(2, 'Супрун', 'Евгений', 'Петрович')],
+            [],
+            [],
+            [1 => ['Каїсса'], 2 => ['Каїсса']],
+        );
+
+        self::assertSame(1, $result->players[2]->sharedId);
+    }
+
     public function testTwoRatingIdsOfOnePersonAreReported(): void
     {
         $result = $this->resolver()->resolve(
@@ -156,6 +219,6 @@ class RatingPlayerResolverTest extends TestCase
 
     private function resolver(): RatingPlayerResolver
     {
-        return new RatingPlayerResolver(new UkrainianNameTranslator());
+        return new RatingPlayerResolver(new UkrainianNameTranslator(), new StringSimilarity());
     }
 }

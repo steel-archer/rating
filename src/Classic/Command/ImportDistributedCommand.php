@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Classic\Command;
 
 use App\Classic\Import\DTO\DistributedSettingsDTO;
+use App\Classic\Import\DTO\ExistingSquadsDTO;
 use App\Classic\Import\DTO\RatingMatchDTO;
 use App\Classic\Import\DTO\RatingPersonDTO;
 use App\Classic\Import\DTO\RatingTournamentDTO;
@@ -92,6 +93,12 @@ final class ImportDistributedCommand extends Command
                 'Write the list of people with their Ukrainian names into this CSV file',
             )
             ->addOption(
+                'update',
+                null,
+                InputOption::VALUE_NONE,
+                'Run again over tournaments that are already imported (they are overwritten from the files)',
+            )
+            ->addOption(
                 'dry-run',
                 null,
                 InputOption::VALUE_NONE,
@@ -140,17 +147,25 @@ final class ImportDistributedCommand extends Command
             }
             $matches = $this->matchAll($settings, $ratingTournaments, $summaries);
 
+            $teamIndex = new TeamNameIndex(
+                $sources->teams,
+                $this->normalizer,
+                $this->teamAliasReader->read($directory . '/' . ImportSourceLoader::TEAM_ALIASES_FILE),
+            );
+            $squads = $this->existingSquadsProvider->load($common->seasonName);
+            $existingPlayers = $this->existingPlayerProvider->all();
             $players = $this->playerResolver->resolve(
                 $this->collectPeople($ratingTournaments, $matches),
-                $this->existingPlayerProvider->all(),
+                $existingPlayers,
                 $this->mappingReader->read($directory . '/' . RatingPlayerMappingReader::FILE_NAME),
+                $this->ratingTeams($matches, $teamIndex),
+                $this->existingTeams($squads),
             );
             $playersReport = $input->getOption('players-report');
             if (is_string($playersReport) && trim($playersReport) !== '') {
                 $this->reportPrinter->writePlayersReport(trim($playersReport), $players);
             }
 
-            $squads = $this->existingSquadsProvider->load($common->seasonName);
             $knownTowns = $squads->townByTeam;
             foreach ($this->teamTownResolver->resolveAll($sources->teams->teams) as $town) {
                 if (!$town->status->needsDecision() && $town->townName !== null) {
@@ -169,14 +184,10 @@ final class ImportDistributedCommand extends Command
                 $settings,
                 $ratingTournaments,
                 $matches,
-                new TeamNameIndex(
-                    $sources->teams,
-                    $this->normalizer,
-                    $this->teamAliasReader->read($directory . '/' . ImportSourceLoader::TEAM_ALIASES_FILE),
-                ),
+                $teamIndex,
                 $knownTowns,
                 $this->townResolver->resolveAll(array_values($ratingTownNames), $directory . '/' . RatingTownResolver::FILE_NAME),
-                $this->existingPlayerProvider->all(),
+                $existingPlayers,
                 $squads,
                 $players,
             )->withTeamIds($this->teamIdReader->read($directory . '/' . TeamIdReader::FILE_NAME));
@@ -200,7 +211,7 @@ final class ImportDistributedCommand extends Command
         }
 
         try {
-            $result = $this->importWriter->write($plan);
+            $result = $this->importWriter->write($plan, (bool) $input->getOption('update'));
         } catch (Throwable $ex) {
             $io->error('The import failed and was rolled back: ' . $ex->getMessage());
 
@@ -210,6 +221,46 @@ final class ImportDistributedCommand extends Command
         $io->success('The import is done.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Teams (canonical names) every person of the squads played for.
+     *
+     * @param list<RatingMatchDTO> $matches
+     *
+     * @return array<int, list<string>> rating id => teams
+     */
+    private function ratingTeams(array $matches, TeamNameIndex $teamIndex): array
+    {
+        $teams = [];
+        foreach ($matches as $match) {
+            foreach ($match->teams as $team) {
+                $name = $teamIndex->canonicalFor($team->summaryName) ?? $team->summaryName;
+                foreach ($team->result->members as $member) {
+                    $teams[$member->person->id][$name] = $name;
+                }
+            }
+        }
+
+        return array_map(array_values(...), $teams);
+    }
+
+    /**
+     * @return array<int, list<string>> player id => teams the player played for or is in the squad of
+     */
+    private function existingTeams(ExistingSquadsDTO $squads): array
+    {
+        $teams = [];
+        foreach ($squads->history as $playerId => $byTeam) {
+            foreach (array_keys($byTeam) as $team) {
+                $teams[$playerId][$team] = $team;
+            }
+        }
+        foreach ($squads->squadTeamByPlayer as $playerId => $team) {
+            $teams[$playerId][$team] = $team;
+        }
+
+        return array_map(array_values(...), $teams);
     }
 
     /**

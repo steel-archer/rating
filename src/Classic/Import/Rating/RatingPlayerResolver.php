@@ -10,6 +10,7 @@ use App\Classic\Import\DTO\RatingPersonDTO;
 use App\Classic\Import\DTO\RatingPlayerMappingDTO;
 use App\Classic\Import\DTO\RatingPlayerResolutionDTO;
 use App\Classic\Import\DTO\ResolvedRatingPlayerDTO;
+use App\Classic\Import\Text\StringSimilarity;
 
 /**
  * Finds the database player (or the Ukrainian name of a new one) for every person of rating.chgk.info.
@@ -18,16 +19,22 @@ use App\Classic\Import\DTO\ResolvedRatingPlayerDTO;
  */
 final readonly class RatingPlayerResolver
 {
-    public function __construct(private UkrainianNameTranslator $translator)
-    {
+    private const float SIMILARITY = 0.8;
+
+    public function __construct(
+        private UkrainianNameTranslator $translator,
+        private StringSimilarity $similarity,
+    ) {
     }
 
     /**
-     * @param list<RatingPersonDTO>             $people
-     * @param list<ExistingPlayerDTO>           $existingPlayers
-     * @param array<int, RatingPlayerMappingDTO> $mappings by rating id
+     * @param list<RatingPersonDTO>              $people
+     * @param list<ExistingPlayerDTO>            $existingPlayers
+     * @param array<int, RatingPlayerMappingDTO> $mappings        by rating id
+     * @param array<int, list<string>>           $ratingTeams     rating id => teams (canonical names) the person played for
+     * @param array<int, list<string>>           $existingTeams   database player id => teams he played or is in the squad of
      */
-    public function resolve(array $people, array $existingPlayers, array $mappings): RatingPlayerResolutionDTO
+    public function resolve(array $people, array $existingPlayers, array $mappings, array $ratingTeams = [], array $existingTeams = []): RatingPlayerResolutionDTO
     {
         $existingById = [];
         foreach ($existingPlayers as $existing) {
@@ -58,16 +65,34 @@ final readonly class RatingPlayerResolver
                         . $person->id . ' is not in the database.';
                     continue;
                 }
+                $playerId = $mapping->playerId;
+                if ($playerId === null && $mapping->name !== null) {
+                    // "new" with an exact name: the same name that is already in the database is that player
+                    // (otherwise a second run would create the person again).
+                    $same = $this->candidates($person, $mapping->name, $existingPlayers);
+                    $playerId = count($same) === 1 ? $same[0]->id : null;
+                }
                 $resolved[$person->id] = new ResolvedRatingPlayerDTO(
                     $person,
-                    $mapping->name ?? ($mapping->playerId !== null ? $existingById[$mapping->playerId]->name : $translated),
-                    $mapping->playerId,
+                    $playerId !== null && $mapping->name === null ? $existingById[$playerId]->name : ($mapping->name ?? $translated),
+                    $playerId,
                     false,
                 );
                 continue;
             }
 
             $candidates = $this->candidates($person, $translated, $existingPlayers);
+            if ($candidates === []) {
+                // Spellings differ (Євген/Євгеній, Олейник/Олійник), but the person plays for the same team.
+                $similar = $this->similarCandidates($translated, $existingPlayers, $ratingTeams[$person->id] ?? [], $existingTeams);
+                if (count($similar) === 1) {
+                    $candidates = $similar;
+                    $warnings[] = $person->fullName() . ' (rating id ' . $person->id . ') is taken for '
+                        . $similar[0]->name->fullName() . ' #' . $similar[0]->id . ' (similar name, same team).';
+                } elseif (count($similar) > 1) {
+                    $candidates = $similar;
+                }
+            }
             if (count($candidates) > 1) {
                 $problems[] = $person->fullName() . ' (rating id ' . $person->id . '): several players of the database fit ('
                     . implode(', ', array_map(
@@ -81,7 +106,7 @@ final readonly class RatingPlayerResolver
                 : new ResolvedRatingPlayerDTO($person, $candidates[0]->name, $candidates[0]->id, false);
         }
 
-        $resolved = $this->shareNewPlayers($resolved);
+        $resolved = $this->shareNewPlayers($resolved, $ratingTeams);
         $warnings = [...$warnings, ...$this->findDoubles($resolved)];
 
         return new RatingPlayerResolutionDTO($resolved, $problems, $warnings);
@@ -160,24 +185,96 @@ final readonly class RatingPlayerResolver
      * Several people of the website with the same new name are one new player (the website has a person twice).
      *
      * @param array<int, ResolvedRatingPlayerDTO> $resolved
+     * @param array<int, list<string>>            $ratingTeams
      *
      * @return array<int, ResolvedRatingPlayerDTO>
      */
-    private function shareNewPlayers(array $resolved): array
+    private function shareNewPlayers(array $resolved, array $ratingTeams): array
     {
-        $first = [];
+        /** @var array<int, ResolvedRatingPlayerDTO> $leaders new players that other new players are merged into */
+        $leaders = [];
         foreach ($resolved as $ratingId => $item) {
             if ($item->existingId !== null) {
                 continue;
             }
-            $key = $this->nameKey($item->name) . '|' . $this->translator->skeleton($item->name->patronymic ?? '');
-            $first[$key] ??= $ratingId;
-            if ($first[$key] !== $ratingId) {
-                $resolved[$ratingId] = new ResolvedRatingPlayerDTO($item->person, $item->name, null, $item->guessed, $first[$key]);
+            $leader = null;
+            foreach ($leaders as $leaderId => $candidate) {
+                $sameName = $this->nameKey($candidate->name) === $this->nameKey($item->name)
+                    && $this->translator->skeleton($candidate->name->patronymic ?? '') === $this->translator->skeleton($item->name->patronymic ?? '');
+                $sameTeam = array_intersect($ratingTeams[$leaderId] ?? [], $ratingTeams[$ratingId] ?? []) !== [];
+                if ($sameName || ($sameTeam && $this->similarity($candidate->name, $item->name) !== null)) {
+                    $leader = $leaderId;
+                    break;
+                }
             }
+            if ($leader === null) {
+                $leaders[$ratingId] = $item;
+                continue;
+            }
+            $resolved[$ratingId] = new ResolvedRatingPlayerDTO($item->person, $leaders[$leader]->name, null, $item->guessed, $leader);
         }
 
         return $resolved;
+    }
+
+    /**
+     * Players of the database whose name sounds like the name of the person and who play for one of his teams.
+     *
+     * @param list<ExistingPlayerDTO>  $existingPlayers
+     * @param list<string>             $teams
+     * @param array<int, list<string>> $existingTeams
+     *
+     * @return list<ExistingPlayerDTO> the best fitting players (several only when they fit equally)
+     */
+    private function similarCandidates(PersonNameDTO $name, array $existingPlayers, array $teams, array $existingTeams): array
+    {
+        if ($teams === []) {
+            return [];
+        }
+        $best = [];
+        $bestScore = 0.0;
+        foreach ($existingPlayers as $existing) {
+            if (array_intersect($teams, $existingTeams[$existing->id] ?? []) === []) {
+                continue;
+            }
+            $score = $this->similarity($name, $existing->name);
+            if ($score === null || $score < $bestScore) {
+                continue;
+            }
+            if ($score > $bestScore) {
+                $best = [];
+                $bestScore = $score;
+            }
+            $best[] = $existing;
+        }
+
+        return $best;
+    }
+
+    /**
+     * @return float|null null when the names are too different to be one person
+     */
+    private function similarity(PersonNameDTO $first, PersonNameDTO $second): ?float
+    {
+        $last = $this->ratio($first->lastName, $second->lastName);
+        $firstName = $this->ratio($first->firstName, $second->firstName);
+        if ($last < self::SIMILARITY || $firstName < self::SIMILARITY) {
+            return null;
+        }
+        if (
+            $first->patronymic !== null
+            && $second->patronymic !== null
+            && $this->ratio($first->patronymic, $second->patronymic) < self::SIMILARITY
+        ) {
+            return null;
+        }
+
+        return $last + $firstName;
+    }
+
+    private function ratio(string $first, string $second): float
+    {
+        return $this->similarity->ratio($this->translator->skeleton($first), $this->translator->skeleton($second));
     }
 
     /**

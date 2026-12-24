@@ -82,7 +82,7 @@ final class ImportWriter
      * @throws RuntimeException
      * @throws Throwable
      */
-    public function write(ImportPlanDTO $plan): ImportResultDTO
+    public function write(ImportPlanDTO $plan, bool $update = false): ImportResultDTO
     {
         $this->created = [];
         $this->updated = [];
@@ -92,6 +92,21 @@ final class ImportWriter
 
         if ($plan->problems !== []) {
             throw new RuntimeException('The plan has problems, nothing is written.');
+        }
+
+        if (!$update) {
+            foreach ($plan->tournaments as $tournament) {
+                $exists = $this->em->getRepository(Tournament::class)->findOneBy([
+                    'name' => $tournament->details->name,
+                    'startedAt' => $tournament->details->startedAt,
+                ]);
+                if ($exists !== null) {
+                    throw new RuntimeException(
+                        'The tournament "' . $tournament->details->name . '" is already in the database. '
+                        . 'The import runs once: a second run would overwrite what people changed since. Use --update on purpose.',
+                    );
+                }
+            }
         }
 
         $this->em->wrapInTransaction(function () use ($plan): void {

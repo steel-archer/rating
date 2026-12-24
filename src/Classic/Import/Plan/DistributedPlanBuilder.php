@@ -210,7 +210,7 @@ final readonly class DistributedPlanBuilder
                 [],
                 null,
                 null,
-                $rating->trueDl,
+                null,
             );
             $plannedTournaments[$index] = new PlannedTournamentDTO(
                 $details,

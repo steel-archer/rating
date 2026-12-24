@@ -92,6 +92,8 @@ final readonly class UkrainianNameTranslator
         $result = match (true) {
             $lower === 'григорій' => $feminine ? 'григорівна' : 'григорович',
             $lower === 'микола' => $feminine ? 'миколаївна' : 'миколайович',
+            $lower === 'федір' => $feminine ? 'федорівна' : 'федорович',
+            $lower === 'яків' => $feminine ? 'яківна' : 'якович',
             $lower === 'ілля' => $feminine ? 'іллівна' : 'ілліч',
             str_ends_with($lower, 'й') => $base . ($feminine ? 'ївна' : 'йович'),
             str_ends_with($lower, 'о') => $base . ($feminine ? 'івна' : 'ович'),
@@ -152,7 +154,7 @@ final readonly class UkrainianNameTranslator
      */
     private function fatherName(string $stem): string
     {
-        $irregular = ['михайл' => 'михаил', 'павл' => 'павел', 'петр' => 'пётр', 'илья' => 'илья', 'иль' => 'илья', 'никит' => 'никита'];
+        $irregular = ['михайл' => 'михаил', 'яковл' => 'яков', 'павл' => 'павел', 'петр' => 'пётр', 'илья' => 'илья', 'иль' => 'илья', 'никит' => 'никита'];
         if (isset($irregular[$stem])) {
             return $irregular[$stem];
         }

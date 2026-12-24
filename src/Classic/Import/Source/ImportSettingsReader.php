@@ -99,8 +99,9 @@ final readonly class ImportSettingsReader
             $this->readNames($node['game_jury'] ?? [], $context . '.game_jury'),
             $this->readNames($node['appeal_jury'] ?? [], $context . '.appeal_jury'),
             is_string($node['discussion_link'] ?? null) ? trim($node['discussion_link']) : null,
-            is_numeric($node['difficulty'] ?? null) ? (float) $node['difficulty'] : null,
-            is_numeric($node['true_dl'] ?? null) ? (float) $node['true_dl'] : null,
+            // The difficulty and the true difficulty are never imported (the owner decided so), even when they are known.
+            null,
+            null,
         );
     }
 

@@ -81,7 +81,9 @@ class ImportDistributedCommandTest extends KernelTestCase
         self::assertSame(TournamentOnlineMode::Mixed, $first->getOnlineMode());
         self::assertSame(TournamentStatus::Published, $first->getStatus());
         self::assertSame([2, 2], $first->getQuestionsPerTourMap());
-        self::assertSame(3.5, $first->getTrueDl());
+        // The difficulty is not imported even though the website knows it.
+        self::assertNull($first->getTrueDl());
+        self::assertNull($first->getDifficulty());
         self::assertSame('2025-2026', $first->getSeason()?->getName());
         self::assertTrue($first->isFrozen());
         self::assertFalse($first->isSubmissionOpen());
@@ -160,9 +162,14 @@ class ImportDistributedCommandTest extends KernelTestCase
         self::assertSame('Мінус 1', $secondSessionTeam->getOneTimeName());
         self::assertNull($sessionTeam->getOneTimeName());
 
-        // The second run changes nothing.
+        // The import runs once: a second run is refused unless it is asked for on purpose.
         $entityManager->clear();
-        $repeat = $this->runImport([]);
+        $refused = $this->runImport([]);
+        self::assertSame(Command::FAILURE, $refused->getStatusCode(), $refused->getDisplay());
+        self::assertSame($counts, $this->countRecords($entityManager));
+
+        // The second run with --update changes nothing.
+        $repeat = $this->runImport(['--update' => true]);
         self::assertSame(Command::SUCCESS, $repeat->getStatusCode(), $repeat->getDisplay());
         self::assertSame($counts, $this->countRecords($entityManager));
     }

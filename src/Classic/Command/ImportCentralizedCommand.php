@@ -80,6 +80,12 @@ final class ImportCentralizedCommand extends Command
                 'Write the full check of answers and results into this Markdown file',
             )
             ->addOption(
+                'update',
+                null,
+                InputOption::VALUE_NONE,
+                'Run again over tournaments that are already imported (they are overwritten from the files)',
+            )
+            ->addOption(
                 'dry-run',
                 null,
                 InputOption::VALUE_NONE,
@@ -164,7 +170,7 @@ final class ImportCentralizedCommand extends Command
         }
 
         try {
-            $result = $this->importWriter->write($plan);
+            $result = $this->importWriter->write($plan, (bool) $input->getOption('update'));
         } catch (Throwable $ex) {
             $io->error('The import failed and was rolled back: ' . $ex->getMessage());
 
