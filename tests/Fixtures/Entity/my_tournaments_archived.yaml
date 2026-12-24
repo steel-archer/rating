@@ -1,0 +1,27 @@
+App\Common\Entity\User:
+    user_creator:
+        email: 'creator@example.com'
+        googleId: 'google_creator_123'
+        roles: []
+        player: '@player_franko'
+App\Classic\Entity\Tournament:
+    tournament_archived:
+        name: 'Архівний очний турнір'
+        status: '<(App\Classic\Enum\TournamentStatus::Published)>'
+        format: '<(App\Classic\Enum\TournamentFormat::Centralized)>'
+        onlineMode: '<(App\Classic\Enum\TournamentOnlineMode::Online)>'
+        createdBy: '@player_franko'
+        season: '@season_current'
+        startedAt: '<(new \DateTimeImmutable("-10 days 14:00:00"))>'
+        endedAt: '<(new \DateTimeImmutable("-10 days 00:00:00"))>'
+        registrationDeadline: '<(new \DateTimeImmutable("-10 days 00:00:00"))>'
+        submissionDeadline: '<(new \DateTimeImmutable("-10 days 00:00:00"))>'
+        appealDeadline: '<(new \DateTimeImmutable("-10 days 00:00:00"))>'
+        toursCount: 3
+        questionsPerTourMap: [12, 12, 12]
+        difficulty: 3.0
+App\Classic\Entity\TournamentOfficial:
+    official_archived_org:
+        tournament: '@tournament_archived'
+        player: '@player_franko'
+        role: '<(App\Classic\Enum\TournamentOfficialRole::Organizer)>'

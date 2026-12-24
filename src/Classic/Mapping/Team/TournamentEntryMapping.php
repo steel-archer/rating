@@ -20,6 +20,7 @@ final class TournamentEntryMapping implements MappingInterface
      * @param array{
      *     mapper: Mapper,
      *     place: float|null,
+     *     teamsCount?: int|null,
      *     players: list<TournamentSessionTeamPlayer>,
      *     squadInfo: array{playerIds: list<int>, captainId: int|null},
      * } $context
@@ -49,6 +50,7 @@ final class TournamentEntryMapping implements MappingInterface
             players: $players,
             oneTimeName: $source->getOneTimeName(),
             isOnline: $session->isOnline(),
+            teamsCount: $resultsHidden ? null : ($context['teamsCount'] ?? null),
         );
     }
 }

@@ -30,10 +30,12 @@
                                     {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser, turboFrame: true}, with_context: false) }}
                                     {%- if player.isCaptain %} (к){% endif -%}
                                 </div>
+                            {% else %}
+                                <span class="squad-unknown" title="{{ 'squad.unknown_hint'|trans }}">{{ 'squad.unknown'|trans }}</span>
                             {% endfor %}
                         </td>
                         {% endif %}
-                        <td>{{ entry.place ? (entry.place == entry.place|round(0) ? entry.place|number_format(0) : entry.place) : '—' }}</td>
+                        <td>{{ include('_place_of_total.html.twig', {place: entry.place, teamsCount: entry.teamsCount}, with_context: false) }}</td>
                         <td>{{ entry.score is not null ? (entry.maxScore ? entry.score ~ '/' ~ entry.maxScore : entry.score) : '—' }}</td>
                     </tr>
                 {% endfor %}

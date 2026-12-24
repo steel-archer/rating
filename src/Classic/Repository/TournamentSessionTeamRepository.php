@@ -293,6 +293,57 @@ class TournamentSessionTeamRepository extends ServiceEntityRepository
     }
 
     /**
+     * Number of ranked teams (with submitted results) in the tournament of each given session team.
+     *
+     * @param list<int> $sessionTeamIds
+     * @throws DbalException
+     * @return array<int, int> sessionTeamId => teams count
+     */
+    public function getTeamsCountInTournament(array $sessionTeamIds): array
+    {
+        if ($sessionTeamIds === []) {
+            return [];
+        }
+
+        $conn = $this->getEntityManager()->getConnection();
+
+        $rows = $conn->fetchAllAssociative(
+            'SELECT st.id, ts.tournament_id
+             FROM classic_tournament_session_team st
+             JOIN classic_tournament_session ts ON ts.id = st.tournament_session_id
+             WHERE st.id IN (' . self::placeholders($sessionTeamIds) . ')',
+            $sessionTeamIds,
+        );
+
+        $tournamentIds = array_values(array_unique(array_column($rows, 'tournament_id')));
+        if ($tournamentIds === []) {
+            return [];
+        }
+
+        $countRows = $conn->fetchAllAssociative(
+            'SELECT ts.tournament_id, COUNT(*) AS teams_count
+             FROM classic_tournament_session_team st
+             JOIN classic_tournament_session ts ON ts.id = st.tournament_session_id
+             WHERE ts.tournament_id IN (' . self::placeholders($tournamentIds) . ')
+               AND st.results_submitted = 1
+             GROUP BY ts.tournament_id',
+            $tournamentIds,
+        );
+
+        $countsByTournament = [];
+        foreach ($countRows as $countRow) {
+            $countsByTournament[(int) $countRow['tournament_id']] = (int) $countRow['teams_count'];
+        }
+
+        $result = [];
+        foreach ($rows as $row) {
+            $result[(int) $row['id']] = $countsByTournament[(int) $row['tournament_id']] ?? 0;
+        }
+
+        return $result;
+    }
+
+    /**
      * @return list<int>
      */
     public function findUnsubmittedIdsBySession(TournamentSession $session): array

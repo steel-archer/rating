@@ -89,6 +89,7 @@ class TeamTournamentService
             $this->sessionTeamPlayerRepository->findBySessionTeamIds($sessionTeamIds),
         );
         $places = $this->sessionTeamRepository->getPlacesInTournament($sessionTeamIds);
+        $teamsCounts = $this->sessionTeamRepository->getTeamsCountInTournament($sessionTeamIds);
 
         // Collect unique dates and seasons, batch-load transfers
         $datesBySeason = [];
@@ -119,7 +120,7 @@ class TeamTournamentService
         }
 
         return array_map(
-            function (TournamentSessionTeam $st) use ($playerMap, $places, $squadCache, $captainCache) {
+            function (TournamentSessionTeam $st) use ($playerMap, $places, $teamsCounts, $squadCache, $captainCache) {
                 $session = $st->getTournamentSession();
                 $season = $session->getTournament()->getSeason();
                 $playedAt = $session->getPlayedAt();
@@ -135,6 +136,7 @@ class TeamTournamentService
 
                 return $this->mapper->map($st, TournamentEntryDTO::class, [
                     'place' => $places[$st->getId()] ?? null,
+                    'teamsCount' => $teamsCounts[$st->getId()] ?? null,
                     'players' => $playerMap[$st->getId()] ?? [],
                     'squadInfo' => ['playerIds' => $playerIds, 'captainId' => $captainId],
                 ]);

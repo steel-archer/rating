@@ -358,6 +358,8 @@ export default {
     "squad.selected_players": "Склад",
     "squad.show": "показати",
     "squad.show_all": "показати всі",
+    "squad.unknown": "Склад невідомий",
+    "squad.unknown_hint": "Склад цієї команди на цій грі не внесено",
     "team.base_name": "Базова назва: %name%",
     "team.base_squads": "Базові склади",
     "team_management.add_player": "Додати гравця",

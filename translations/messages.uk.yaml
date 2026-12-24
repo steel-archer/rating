@@ -420,6 +420,8 @@ squad:
   selected_players: 'Склад'
   show: 'показати'
   show_all: 'показати всі'
+  unknown: 'Склад невідомий'
+  unknown_hint: 'Склад цієї команди на цій грі не внесено'
 
 team:
   base_name: 'Базова назва: %name%'

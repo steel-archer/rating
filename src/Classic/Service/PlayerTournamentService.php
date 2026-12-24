@@ -85,9 +85,10 @@ class PlayerTournamentService implements PlayerTournamentProviderInterface
             $appearances,
         );
         $places = $this->sessionTeamRepository->getPlacesInTournament($sessionTeamIds);
+        $teamsCounts = $this->sessionTeamRepository->getTeamsCountInTournament($sessionTeamIds);
 
         return array_map(
-            fn(TournamentSessionTeamPlayer $a) => $this->mapper->map($a, TournamentAppearanceDTO::class, ['places' => $places]),
+            fn(TournamentSessionTeamPlayer $a) => $this->mapper->map($a, TournamentAppearanceDTO::class, ['places' => $places, 'teamsCounts' => $teamsCounts]),
             $appearances,
         );
     }

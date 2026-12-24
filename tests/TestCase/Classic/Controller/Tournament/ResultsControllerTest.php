@@ -75,6 +75,19 @@ class ResultsControllerTest extends WebTestCase
             },
         ];
 
+        yield 'teams without a squad are marked as unknown' => [
+            'method' => 'GET',
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_dispute']->getId() . '/results',
+            'fixtures' => ['Entity/base.yaml', 'Entity/disputes.yaml'],
+            'loginAs' => 'user_dispute_other',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(2, $crawler->filter('table tbody tr'));
+                static::assertCount(2, $crawler->filter('table tbody .squad-unknown'));
+                static::assertSelectorTextContains('.squad-unknown', 'Склад невідомий');
+                static::assertCount(0, $crawler->filter('[data-toggle-squad], .squad-list'));
+            },
+        ];
         yield 'results sorted by score desc with calculated places' => [
             'method' => 'GET',
             'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_spring']->getId() . '/results',

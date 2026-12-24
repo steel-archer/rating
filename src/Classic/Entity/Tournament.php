@@ -192,7 +192,8 @@ class Tournament
         }
 
         if ($this->format === TournamentFormat::Centralized) {
-            return true;
+            // A centralized tournament has no deadline until it is archived (see isFrozen()).
+            return $this->registrationDeadline === null || $this->registrationDeadline > new DateTimeImmutable();
         }
 
         return $this->registrationDeadline !== null
@@ -239,7 +240,7 @@ class Tournament
         }
 
         if ($this->format === TournamentFormat::Centralized) {
-            return true;
+            return $this->submissionDeadline === null || $this->submissionDeadline > new DateTimeImmutable();
         }
 
         return $this->submissionDeadline !== null
@@ -403,6 +404,22 @@ class Tournament
     public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /**
+     * A tournament that is closed for editing: a distributed one once it has started, a
+     * centralized one once its submission deadline (set when it is archived, for example
+     * by the historical import) has passed. Only the discussion link can still be changed.
+     */
+    public function isFrozen(): bool
+    {
+        if ($this->format === TournamentFormat::Distributed) {
+            return $this->isStarted();
+        }
+
+        return $this->status === TournamentStatus::Published
+            && $this->submissionDeadline !== null
+            && $this->submissionDeadline <= new DateTimeImmutable();
     }
 
     public function isStarted(): bool
