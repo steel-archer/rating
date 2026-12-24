@@ -105,6 +105,7 @@ final class ImportWriter
                 $this->writeTournament($plan, $tournament, $season, $venue, $owner);
             }
             $this->writeTeamPlayers($plan, $season);
+            $this->alignJoinDates($season);
             $this->em->flush();
         });
 
@@ -433,6 +434,60 @@ final class ImportWriter
                 $transfer->setDate($planned->joinedAt);
                 $this->em->persist($transfer);
                 $this->count($this->created, 'transfers');
+            }
+        }
+        $this->em->flush();
+    }
+
+    /**
+     * A player joins the squad of the team on the date of his first imported tournament for it (a member of the
+     * squad who did not play: on the date of the first tournament of the team). Tournaments of one import can be
+     * older than the ones imported before, so earlier dates are moved back. A date is never moved forward.
+     */
+    private function alignJoinDates(Season $season): void
+    {
+        $this->em->flush();
+        $teamFirst = [];
+        $rows = $this->em->createQueryBuilder()
+            ->select('IDENTITY(st.team) AS teamId', 'MIN(tr.startedAt) AS firstStart')
+            ->from(TournamentSessionTeam::class, 'st')
+            ->join('st.tournamentSession', 'ses')
+            ->join('ses.tournament', 'tr')
+            ->where('tr.season = :season')
+            ->groupBy('st.team')
+            ->setParameter('season', $season)
+            ->getQuery()
+            ->getArrayResult();
+        foreach ($rows as $row) {
+            $teamFirst[(int) $row['teamId']] = new DateTimeImmutable((string) $row['firstStart']);
+        }
+
+        $playerTeamFirst = [];
+        $rows = $this->em->createQueryBuilder()
+            ->select('IDENTITY(stp.player) AS playerId', 'IDENTITY(st.team) AS teamId', 'MIN(tr.startedAt) AS firstStart')
+            ->from(TournamentSessionTeamPlayer::class, 'stp')
+            ->join('stp.tournamentSessionTeam', 'st')
+            ->join('st.tournamentSession', 'ses')
+            ->join('ses.tournament', 'tr')
+            ->where('tr.season = :season')
+            ->groupBy('stp.player', 'st.team')
+            ->setParameter('season', $season)
+            ->getQuery()
+            ->getArrayResult();
+        foreach ($rows as $row) {
+            $playerTeamFirst[(int) $row['playerId']][(int) $row['teamId']] = new DateTimeImmutable((string) $row['firstStart']);
+        }
+
+        $transfers = $this->em->getRepository(TeamPlayerTransfer::class)->findBy([
+            'season' => $season,
+            'type' => TeamPlayerTransferType::Joined,
+        ]);
+        foreach ($transfers as $transfer) {
+            $teamId = (int) $transfer->getTeam()->getId();
+            $desired = $playerTeamFirst[(int) $transfer->getPlayer()->getId()][$teamId] ?? $teamFirst[$teamId] ?? null;
+            if ($desired !== null && $desired->format('Y-m-d') < $transfer->getDate()->format('Y-m-d')) {
+                $transfer->setDate(new DateTimeImmutable($desired->format('Y-m-d')));
+                $this->count($this->updated, 'transfers');
             }
         }
         $this->em->flush();

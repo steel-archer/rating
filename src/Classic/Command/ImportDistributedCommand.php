@@ -23,6 +23,7 @@ use App\Classic\Import\Source\ImportSourceLoader;
 use App\Classic\Import\Source\RatingFilesReader;
 use App\Classic\Import\Source\RatingPlayerMappingReader;
 use App\Classic\Import\Source\SummaryTableReader;
+use App\Classic\Import\Source\TeamAliasReader;
 use App\Classic\Import\Team\TeamNameIndex;
 use App\Classic\Import\Team\TeamTownResolver;
 use App\Classic\Import\Text\ImportTextNormalizer;
@@ -67,6 +68,7 @@ final class ImportDistributedCommand extends Command
         private readonly PlanReportPrinter $planReportPrinter,
         private readonly ImportWriter $importWriter,
         private readonly ImportTextNormalizer $normalizer,
+        private readonly TeamAliasReader $teamAliasReader,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     ) {
@@ -165,7 +167,11 @@ final class ImportDistributedCommand extends Command
                 $settings,
                 $ratingTournaments,
                 $matches,
-                new TeamNameIndex($sources->teams, $this->normalizer),
+                new TeamNameIndex(
+                    $sources->teams,
+                    $this->normalizer,
+                    $this->teamAliasReader->read($directory . '/' . ImportSourceLoader::TEAM_ALIASES_FILE),
+                ),
                 $knownTowns,
                 $this->townResolver->resolveAll(array_values($ratingTownNames), $directory . '/' . RatingTownResolver::FILE_NAME),
                 $this->existingPlayerProvider->all(),

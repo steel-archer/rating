@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Classic\Import\Team;
 
+use App\Classic\Import\DTO\TeamAliasDTO;
 use App\Classic\Import\DTO\TeamResolutionDTO;
 use App\Classic\Import\Text\ImportTextNormalizer;
 
@@ -17,9 +18,14 @@ final readonly class TeamNameIndex
      */
     private array $canonicalByKey;
 
+
+    /**
+     * @param list<TeamAliasDTO> $aliases
+     */
     public function __construct(
         TeamResolutionDTO $resolution,
         private ImportTextNormalizer $normalizer,
+        array $aliases = [],
     ) {
         $canonicalByKey = [];
         foreach ($resolution->teams as $team) {
@@ -29,6 +35,10 @@ final readonly class TeamNameIndex
             $canonicalByKey[$normalizer->teamKey($team->canonicalName)] = $team->canonicalName;
         }
 
+        // Rows of team-aliases.csv for names that were met only in the other data (for example in the summary table).
+        foreach ($aliases as $alias) {
+            $canonicalByKey[$normalizer->teamKey($alias->alias)] ??= $alias->canonical;
+        }
         $this->canonicalByKey = $canonicalByKey;
     }
 

@@ -13,6 +13,7 @@ use App\Classic\Entity\TournamentSession;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamAnswer;
 use App\Classic\Entity\TournamentSessionTeamPlayer;
+use App\Classic\Enum\TeamPlayerTransferType;
 use App\Classic\Enum\TournamentFormat;
 use App\Classic\Enum\TournamentOnlineMode;
 use App\Classic\Enum\TournamentStatus;
@@ -169,6 +170,47 @@ class ImportDistributedCommandTest extends KernelTestCase
     /**
      * @throws JsonException
      */
+    public function testJoinDatesAreMovedBackToTheFirstTournamentOfThePlayer(): void
+    {
+        self::bootKernel();
+        $objects = self::loadFixtures(['Entity/base.yaml']);
+        $this->writeFiles();
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        // The player is already in the squad of the team, he joined later than the first imported tournament.
+        $team = new Team();
+        $team->setName('Мінус один');
+        $team->setTown($objects['town_kyiv']);
+        $entityManager->persist($team);
+        $teamPlayer = new TeamPlayer();
+        $teamPlayer->setTeam($team);
+        $teamPlayer->setPlayer($objects['player_shevchenko']);
+        $teamPlayer->setSeason($objects['season_current']);
+        $teamPlayer->setIsCaptain(true);
+        $entityManager->persist($teamPlayer);
+        $transfer = new TeamPlayerTransfer();
+        $transfer->setPlayer($objects['player_shevchenko']);
+        $transfer->setTeam($team);
+        $transfer->setSeason($objects['season_current']);
+        $transfer->setType(TeamPlayerTransferType::Joined);
+        $transfer->setDate(new DateTimeImmutable('-1 month'));
+        $entityManager->persist($transfer);
+        $entityManager->flush();
+        $transferId = $transfer->getId();
+        $entityManager->clear();
+
+        $result = $this->runImport([]);
+
+        self::assertSame(Command::SUCCESS, $result->getStatusCode(), $result->getDisplay());
+        $transfer = $entityManager->getRepository(TeamPlayerTransfer::class)->find($transferId);
+        self::assertSame(new DateTimeImmutable('-3 months')->format('Y-m-d'), $transfer?->getDate()->format('Y-m-d'));
+        $teamPlayer = $entityManager->getRepository(TeamPlayer::class)->findOneBy(['player' => $objects['player_shevchenko']->getId()]);
+        self::assertTrue($teamPlayer?->isCaptain());
+    }
+
+    /**
+     * @throws JsonException
+     */
     public function testImportIsRefusedWhenATownIsNotInTheDirectory(): void
     {
         self::bootKernel();
@@ -290,6 +332,8 @@ class ImportDistributedCommandTest extends KernelTestCase
         file_put_contents($this->directory . '/answers.csv', "team_no,team,city,tour,question,correct\n1,Мінус один,Київ,1,1,1\n");
         file_put_contents($this->directory . '/results.csv', "№,Команда,Місто,1 тур,Сума\n1,Мінус один,Київ,1,1\n");
         file_put_contents($this->directory . '/squads.csv', "Назва команди,ПІБ капітана\nМінус один,Шевченко Тарас Григорович\n");
+        // The summary table writes the name of the team differently from the other data: team-aliases.csv knows it.
+        file_put_contents($this->directory . '/team-aliases.csv', "alias,canonical\nНомер шість,Номер 6\n");
         file_put_contents($this->directory . '/town-aliases.csv', "alias,town\nКиев,Київ\n");
         file_put_contents(
             $this->directory . '/sheet2.csv',
@@ -297,7 +341,7 @@ class ImportDistributedCommandTest extends KernelTestCase
             . ",,,Тур 1,Тур 2,Сума,Місце,ТО,Тур 1,Тур 2,Сума,Місце,ТО\n"
             . "Мінус один,10,10,1,1,2,1,5,–,–,–,–,–\n"
             . "Мінус 1,10,10,–,–,–,–,–,2,0,2,1,5\n"
-            . "Номер 6,10,10,0,2,2,2,4,–,–,–,–,–\n",
+            . "Номер шість,10,10,0,2,2,2,4,–,–,–,–,–\n",
         );
 
         $person = static fn(int $id, string $surname, string $name, string $patronymic): array => [
