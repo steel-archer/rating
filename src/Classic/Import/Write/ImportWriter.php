@@ -307,7 +307,7 @@ final class ImportWriter
     private function writeOfficials(Tournament $tournament, ImportPlanDTO $plan, PlannedTournamentDTO $planned): void
     {
         $roles = [
-            [TournamentOfficialRole::Organizer, [$plan->ownerKey, ...$planned->organizerKeys]],
+            [TournamentOfficialRole::Organizer, $planned->organizerKeys],
             [TournamentOfficialRole::Editor, $planned->editorKeys],
             [TournamentOfficialRole::GameJury, $planned->gameJuryKeys],
             [TournamentOfficialRole::AppealJury, $planned->appealJuryKeys],
@@ -350,6 +350,9 @@ final class ImportWriter
         }
         $sessionTeam->setScore($planned->score);
         $sessionTeam->setResultsSubmitted(true);
+        if ($planned->oneTimeName !== null) {
+            $sessionTeam->setOneTimeName($planned->oneTimeName);
+        }
 
         $answers = [];
         if (!$isNew) {
@@ -357,7 +360,7 @@ final class ImportWriter
                 $answers[$answer->getQuestionNumber()] = $answer;
             }
         }
-        $removed = array_flip($removedQuestions);
+        $removed = array_flip([...$removedQuestions, ...$planned->removedQuestions]);
         foreach ($planned->answers as $question => $isCorrect) {
             $answer = $answers[$question] ?? null;
             if ($answer === null) {
@@ -395,7 +398,9 @@ final class ImportWriter
     private function writeTeamPlayers(ImportPlanDTO $plan, Season $season): void
     {
         foreach ($plan->teamPlayers as $planned) {
-            $team = $this->teams[$planned->teamName];
+            $team = $this->teams[$planned->teamName]
+                ?? $this->em->getRepository(Team::class)->findOneBy(['name' => $planned->teamName])
+                ?? throw new RuntimeException('Team not found: ' . $planned->teamName);
             $player = $this->players[$planned->playerKey];
             $teamPlayer = $this->em->getRepository(TeamPlayer::class)->findOneBy(['player' => $player, 'season' => $season]);
             if ($teamPlayer !== null && $teamPlayer->getTeam() !== $team) {

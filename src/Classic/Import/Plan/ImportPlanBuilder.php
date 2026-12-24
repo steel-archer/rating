@@ -145,7 +145,7 @@ final readonly class ImportPlanBuilder
             $plannedTournaments[] = new PlannedTournamentDTO(
                 $details,
                 $this->officialKey($lookup, $details->hostName, $problems, $usedPlayers),
-                $this->officialKeys($lookup, $details->organizerNames, $problems, $usedPlayers),
+                $this->officialKeys($lookup, [$settings->ownerName, ...$details->organizerNames], $problems, $usedPlayers),
                 $this->officialKeys($lookup, $details->editorNames, $problems, $usedPlayers),
                 $this->officialKeys($lookup, $details->gameJuryNames, $problems, $usedPlayers),
                 $this->officialKeys($lookup, $details->appealJuryNames, $problems, $usedPlayers),
