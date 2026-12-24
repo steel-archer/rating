@@ -41,6 +41,8 @@ final class PlayerGroup
 
     private int $mappedCount = 0;
 
+    private bool $correctsExisting = false;
+
     private ?int $existingId;
 
     public function __construct(public readonly string $key, ?int $existingId)
@@ -98,6 +100,15 @@ final class PlayerGroup
         $this->mentionCount += $other->mentionCount;
         $this->mappedCount += $other->mappedCount;
         $this->existingId ??= $other->existingId;
+        $this->correctsExisting = $this->correctsExisting || $other->correctsExisting;
+    }
+
+    /**
+     * The owner gave the exact name of the database player: the name is a correction.
+     */
+    public function markCorrectsExisting(): void
+    {
+        $this->correctsExisting = true;
     }
 
     public function existingId(): ?int
@@ -184,6 +195,7 @@ final class PlayerGroup
             array_keys($this->teams),
             array_keys($this->ratingIds),
             $this->mentionCount,
+            $this->correctsExisting,
         );
     }
 }

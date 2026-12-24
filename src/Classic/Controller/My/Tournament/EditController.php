@@ -9,7 +9,6 @@ use App\Classic\DTO\Response\My\TournamentDocumentDTO;
 use App\Classic\DTO\Response\My\TournamentEditDTO;
 use App\Classic\DTO\Response\My\TournamentOfficialDTO;
 use App\Classic\Entity\Tournament;
-use App\Classic\Enum\TournamentFormat;
 use App\Classic\Enum\TournamentStatus;
 use App\Common\Mapping\Mapper;
 use App\Classic\Enum\TournamentDocumentVisibility;
@@ -37,7 +36,7 @@ class EditController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        $readonly = $tournament->isStarted() && $tournament->getFormat() === TournamentFormat::Distributed;
+        $readonly = $tournament->isFrozen();
 
         // The name cannot be changed once published (a rename would reset approval).
         $nameReadonly = $readonly || $tournament->getStatus() === TournamentStatus::Published;

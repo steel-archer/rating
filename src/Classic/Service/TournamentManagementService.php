@@ -27,7 +27,6 @@ use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Psr\Cache\InvalidArgumentException;
-use Psr\Clock\ClockInterface;
 
 class TournamentManagementService
 {
@@ -41,7 +40,6 @@ class TournamentManagementService
         private PlayerFactory $playerFactory,
         private SeasonRepository $seasonRepository,
         private TournamentValidator $validator,
-        private ClockInterface $clock,
         private CacheInvalidator $cacheInvalidator,
     ) {
     }
@@ -78,14 +76,9 @@ class TournamentManagementService
      */
     public function update(Tournament $tournament, EditRequestDTO $dto): void
     {
-        // Once a distributed tournament has started, all fields are frozen except
-        // the discussion link, which the organizer may still add or update.
-        if (
-            $tournament->getFormat() === TournamentFormat::Distributed
-            && $tournament->getStatus() === TournamentStatus::Published
-            && $tournament->getStartedAt() !== null
-            && $tournament->getStartedAt() <= DateTimeImmutable::createFromInterface($this->clock->now())
-        ) {
+        // Once a distributed tournament has started (or a centralized one is archived), all
+        // fields are frozen except the discussion link, which the organizer may still add or update.
+        if ($tournament->isFrozen()) {
             // The discussion link is validated by the DTO (Assert\Url, Assert\Length)
             // before it reaches the service, so no extra check is needed here.
             $tournament->setDiscussionLink($dto->discussionLink);

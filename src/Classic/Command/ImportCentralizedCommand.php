@@ -6,12 +6,17 @@ namespace App\Classic\Command;
 
 use App\Classic\Import\Check\AnswerCheckRunner;
 use App\Classic\Import\Person\PlayerResolutionRunner;
+use App\Classic\Import\Plan\ImportPlanBuilder;
 use App\Classic\Import\Report\AnswerReportPrinter;
 use App\Classic\Import\Report\AnswerReportWriter;
+use App\Classic\Import\Report\PlanReportPrinter;
 use App\Classic\Import\Report\PlayerReportPrinter;
 use App\Classic\Import\Report\TeamReportPrinter;
+use App\Classic\Import\Source\ImportSettingsReader;
 use App\Classic\Import\Source\ImportSourceLoader;
 use App\Classic\Import\Team\TeamTownResolver;
+use App\Classic\Import\Write\ImportWriter;
+use Throwable;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -26,7 +31,7 @@ use UnexpectedValueException;
 
 #[AsCommand(
     name: 'app:import:centralized',
-    description: 'Import historical centralized tournaments (currently only the dry-run check of teams, people, answers and results)',
+    description: 'Import historical centralized tournaments into the database (--dry-run only checks and prints the plan)',
 )]
 final class ImportCentralizedCommand extends Command
 {
@@ -41,6 +46,10 @@ final class ImportCentralizedCommand extends Command
         private readonly AnswerCheckRunner $answerCheckRunner,
         private readonly AnswerReportPrinter $answerReportPrinter,
         private readonly AnswerReportWriter $answerReportWriter,
+        private readonly ImportSettingsReader $settingsReader,
+        private readonly ImportPlanBuilder $planBuilder,
+        private readonly PlanReportPrinter $planReportPrinter,
+        private readonly ImportWriter $importWriter,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     ) {
@@ -72,7 +81,7 @@ final class ImportCentralizedCommand extends Command
                 'dry-run',
                 null,
                 InputOption::VALUE_NONE,
-                'Check the sources and print a report without writing anything (the only mode for now)',
+                'Check the sources and print the plan without writing anything',
             );
     }
 
@@ -80,11 +89,7 @@ final class ImportCentralizedCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        if (!$input->getOption('dry-run')) {
-            $io->error('Writing to the database is not implemented yet. Run with --dry-run.');
-
-            return Command::FAILURE;
-        }
+        $dryRun = (bool) $input->getOption('dry-run');
 
         $directoryArgument = $input->getArgument('directory');
         $directory = is_string($directoryArgument) && $directoryArgument !== ''
@@ -105,26 +110,66 @@ final class ImportCentralizedCommand extends Command
             return Command::FAILURE;
         }
 
-        $unresolved = $this->teamReportPrinter->print(
-            $io,
-            $sources->teams,
-            $this->teamTownResolver->resolveAll($sources->teams->teams),
-        );
+        $towns = $this->teamTownResolver->resolveAll($sources->teams->teams);
+        $unresolved = $this->teamReportPrinter->print($io, $sources->teams, $towns);
         $unresolved += $this->playerReportPrinter->print($io, $players);
-
         $unresolved += $this->answerReportPrinter->print($io, $checks);
         $peopleQuery = $input->getOption('people');
         if ($peopleQuery !== false) {
             $this->playerReportPrinter->printPeople($io, $players, is_string($peopleQuery) ? $peopleQuery : '');
         }
-
+        $suffix = $dryRun ? ' Nothing was written to the database (dry run).' : ' Nothing was written to the database.';
         if ($unresolved > 0) {
-            $io->warning($unresolved . ' item(s) wait for a decision. Nothing was written to the database (dry run).');
+            $io->warning($unresolved . ' item(s) wait for a decision.' . $suffix);
 
             return Command::FAILURE;
         }
 
-        $io->success('Nothing to decide. Nothing was written to the database (dry run).');
+        $canPlan = array_filter($checks, static fn($check): bool => $check->skipNote !== null) === [];
+        if (!$canPlan) {
+            if (!$dryRun) {
+                $io->error('Some tournaments have no "questions_per_tour" in tournaments.yaml, they cannot be imported.');
+
+                return Command::FAILURE;
+            }
+            $io->success('Nothing to decide (the plan of the import was not built: no "questions_per_tour").' . $suffix);
+
+            return Command::SUCCESS;
+        }
+
+        try {
+            $plan = $this->planBuilder->build(
+                $this->settingsReader->read($directory),
+                $sources,
+                $players,
+                $checks,
+                $towns,
+            );
+        } catch (ParseException | RuntimeException | UnexpectedValueException $ex) {
+            $io->error($ex->getMessage());
+
+            return Command::FAILURE;
+        }
+        if ($this->planReportPrinter->print($io, $plan, $dryRun) > 0) {
+            $io->warning('The plan has problems.' . $suffix);
+
+            return Command::FAILURE;
+        }
+        if ($dryRun) {
+            $io->success('Nothing to decide. Nothing was written to the database (dry run).');
+
+            return Command::SUCCESS;
+        }
+
+        try {
+            $result = $this->importWriter->write($plan);
+        } catch (Throwable $ex) {
+            $io->error('The import failed and was rolled back: ' . $ex->getMessage());
+
+            return Command::FAILURE;
+        }
+        $this->planReportPrinter->printResult($io, $result);
+        $io->success('The import is done.');
 
         return Command::SUCCESS;
     }

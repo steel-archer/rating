@@ -91,6 +91,9 @@ final readonly class PlayerIdentityResolver
                 $groups[$key] ??= new PlayerGroup($key, $existing->id);
                 // A name given together with the player id is the corrected spelling of the database player.
                 $groups[$key]->add($mapping->name ?? $existing->name, $clean->name, $mention->teamName, $clean->ratingId, true);
+                if ($mapping->name !== null) {
+                    $groups[$key]->markCorrectsExisting();
+                }
 
                 continue;
             }

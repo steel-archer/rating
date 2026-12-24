@@ -77,6 +77,7 @@ final readonly class TournamentAnswerChecker
         }
 
         $scores = [];
+        $filledAnswers = [];
         $notes = [];
         $warnings = [];
         foreach ($answerFile->teams as $team) {
@@ -91,6 +92,7 @@ final readonly class TournamentAnswerChecker
                 continue;
             }
             $scores[] = new TeamScoreDTO($team->teamName, array_sum($tourScores));
+            $filledAnswers[] = $this->fillMissingAnswers($team, $structure);
             if (!isset($resultByTeam[$team->teamName])) {
                 $issues[] = $team->teamName . ': has answers but is not in the results sheet.';
                 continue;
@@ -127,6 +129,7 @@ final readonly class TournamentAnswerChecker
             null,
             $notes,
             $warnings,
+            $filledAnswers,
         );
     }
 
@@ -172,6 +175,19 @@ final readonly class TournamentAnswerChecker
         }
 
         return $tourScores;
+    }
+
+    /**
+     * Every question of the tournament has an answer: the questions a dropped-out team did not play are wrong.
+     */
+    private function fillMissingAnswers(TeamAnswersDTO $team, TournamentStructureDTO $structure): TeamAnswersDTO
+    {
+        $answers = [];
+        for ($question = 1; $question <= $structure->questionsCount(); ++$question) {
+            $answers[$question] = $team->correctByQuestion[$question] ?? false;
+        }
+
+        return new TeamAnswersDTO($team->teamName, $answers);
     }
 
     private function missingQuestionsMessage(TeamAnswersDTO $team, TournamentStructureDTO $structure): string

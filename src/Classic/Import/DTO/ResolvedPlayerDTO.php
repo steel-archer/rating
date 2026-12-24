@@ -14,6 +14,7 @@ final readonly class ResolvedPlayerDTO
      * @param list<string> $spellings  distinct names as written in the sources (annotations removed)
      * @param list<string> $teams      teams the person is mentioned with
      * @param list<int>    $ratingIds  rating.chgk.info ids written next to the name
+     * @param bool         $correctsExisting the owner gave the exact name of a database player: the player is renamed
      */
     public function __construct(
         public PersonNameDTO $name,
@@ -22,6 +23,7 @@ final readonly class ResolvedPlayerDTO
         public array $teams,
         public array $ratingIds,
         public int $mentionCount,
+        public bool $correctsExisting = false,
     ) {
     }
 }

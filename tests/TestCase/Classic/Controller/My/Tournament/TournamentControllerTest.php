@@ -639,6 +639,29 @@ class TournamentControllerTest extends WebTestCase
             },
         ];
 
+        yield 'archived centralized tournament updates only discussion link, other fields frozen' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/my_tournaments_archived.yaml'],
+            'loginAs' => 'user_creator',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/my/tournaments/' . $objects['tournament_archived']->getId(),
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['name' => 'Спроба перейменування', 'startedAt' => null, 'endedAt' => null, 'toursCount' => 99, 'questionsPerTour' => null, 'customQuestionsPerTour' => false, 'questionsPerTourMap' => null, 'difficulty' => null, 'discussionLink' => 'https://example.com/archived-discussion', 'organizers' => [], 'editors' => [], 'gameJury' => [], 'appealJury' => []], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client, array $objects) {
+                $tournament = static::getContainer()->get('doctrine')
+                    ->getRepository(Tournament::class)
+                    ->find($objects['tournament_archived']->getId());
+                static::assertSame('https://example.com/archived-discussion', $tournament->getDiscussionLink());
+                static::assertSame('Архівний очний турнір', $tournament->getName());
+                static::assertSame(3, $tournament->getToursCount());
+                static::assertNotNull($tournament->getSubmissionDeadline());
+                static::assertFalse($tournament->isSubmissionOpen());
+            },
+        ];
         yield 'started tournament rejects invalid discussion link' => [
             'fixtures' => $fixturesStarted,
             'loginAs' => 'user_creator',

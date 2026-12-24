@@ -20,6 +20,8 @@ use UnexpectedValueException;
 final readonly class PlayerMentionCollector
 {
     public const string BASE_SQUADS_FILE = 'base-squads.csv';
+    public const string BASE_SQUADS_SOURCE = 'базові склади';
+    public const string GAME_SQUAD_SOURCE_SUFFIX = ' (склад на гру)';
 
     public function __construct(
         private SquadMentionReader $squadReader,
@@ -42,13 +44,13 @@ final readonly class PlayerMentionCollector
         foreach ($tournaments as $tournament) {
             $mentions = [
                 ...$mentions,
-                ...$this->squadReader->readGameSquads($tournament->squadsPath, $tournament->name . ' (склад на гру)'),
+                ...$this->squadReader->readGameSquads($tournament->squadsPath, $tournament->name . self::GAME_SQUAD_SOURCE_SUFFIX),
             ];
         }
 
         $baseSquadsPath = $directory . '/' . self::BASE_SQUADS_FILE;
         if (is_file($baseSquadsPath)) {
-            $mentions = [...$mentions, ...$this->squadReader->readBaseSquads($baseSquadsPath, 'базові склади')];
+            $mentions = [...$mentions, ...$this->squadReader->readBaseSquads($baseSquadsPath, self::BASE_SQUADS_SOURCE)];
         }
 
         $mentions = array_map(
