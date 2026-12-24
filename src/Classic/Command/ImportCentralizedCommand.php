@@ -14,6 +14,7 @@ use App\Classic\Import\Report\PlayerReportPrinter;
 use App\Classic\Import\Report\TeamReportPrinter;
 use App\Classic\Import\Source\ImportSettingsReader;
 use App\Classic\Import\Source\ImportSourceLoader;
+use App\Classic\Import\Source\TeamIdReader;
 use App\Classic\Import\Team\TeamTownResolver;
 use App\Classic\Import\Write\ImportWriter;
 use Throwable;
@@ -50,6 +51,7 @@ final class ImportCentralizedCommand extends Command
         private readonly ImportPlanBuilder $planBuilder,
         private readonly PlanReportPrinter $planReportPrinter,
         private readonly ImportWriter $importWriter,
+        private readonly TeamIdReader $teamIdReader,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     ) {
@@ -144,7 +146,7 @@ final class ImportCentralizedCommand extends Command
                 $players,
                 $checks,
                 $towns,
-            );
+            )->withTeamIds($this->teamIdReader->read($directory . '/' . TeamIdReader::FILE_NAME));
         } catch (ParseException | RuntimeException | UnexpectedValueException $ex) {
             $io->error($ex->getMessage());
 

@@ -16,6 +16,7 @@ final readonly class ImportPlanDTO
      * @param list<PlannedTeamPlayerDTO>    $teamPlayers
      * @param list<int>                     $venueRepresentativeKeys
      * @param list<string>                  $problems       make the import impossible
+     * @param array<string, int>            $teamIds        team name => id the team must get when it is created
      */
     public function __construct(
         public ImportSettingsDTO $settings,
@@ -26,6 +27,25 @@ final readonly class ImportPlanDTO
         public array $tournaments,
         public array $teamPlayers,
         public array $problems,
+        public array $teamIds = [],
     ) {
+    }
+
+    /**
+     * @param array<string, int> $teamIds
+     */
+    public function withTeamIds(array $teamIds): self
+    {
+        return new self(
+            $this->settings,
+            $this->ownerKey,
+            $this->venueRepresentativeKeys,
+            $this->players,
+            $this->teams,
+            $this->tournaments,
+            $this->teamPlayers,
+            $this->problems,
+            $teamIds,
+        );
     }
 }

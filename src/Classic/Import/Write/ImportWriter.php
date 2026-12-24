@@ -184,17 +184,50 @@ final class ImportWriter
         return $venue;
     }
 
+    /**
+     * Teams get ids from team-ids.csv when they have one. The other new teams are numbered after the highest id
+     * of the database and of the file, so no automatic id can take an id that is kept for a team created later.
+     */
     private function writeTeams(ImportPlanDTO $plan): void
     {
+        $pinned = [];
+        foreach ($plan->teamIds as $name => $id) {
+            $pinned[mb_strtolower($name)] = $id;
+        }
+        $nextId = null;
+        if ($pinned !== []) {
+            $maxId = (int) $this->em->getConnection()->fetchOne('SELECT COALESCE(MAX(id), 0) FROM classic_team');
+            $nextId = max($maxId, ...array_values($pinned)) + 1;
+            $planned = array_map(static fn($team): string => mb_strtolower($team->name), $plan->teams);
+            foreach ($plan->teamIds as $name => $id) {
+                if (!in_array(mb_strtolower($name), $planned, true)) {
+                    $this->warnings[] = 'Team "' . $name . '" (id ' . $id . ') from team-ids.csv is not in this import.';
+                }
+            }
+        }
+
         foreach ($plan->teams as $planned) {
             $town = $this->findTown($planned->townName)
                 ?? throw new RuntimeException('Town not found: ' . $planned->townName);
+            $pinnedId = $pinned[mb_strtolower($planned->name)] ?? null;
             $team = $this->em->getRepository(Team::class)->findOneBy(['name' => $planned->name, 'town' => $town]);
-            if ($team === null) {
+            if ($team !== null && $pinnedId !== null && $team->getId() !== $pinnedId) {
+                $this->warnings[] = 'Team "' . $planned->name . '" already has id ' . $team->getId() . ', not ' . $pinnedId . '.';
+            }
+            if ($team === null && $nextId === null) {
                 $team = new Team();
                 $team->setName($planned->name);
                 $team->setTown($town);
                 $this->em->persist($team);
+                $this->count($this->created, 'teams');
+            } elseif ($team === null) {
+                $id = $pinnedId ?? $nextId++;
+                $holder = $this->em->find(Team::class, $id);
+                if ($holder !== null) {
+                    throw new RuntimeException('Id ' . $id . ' for the team "' . $planned->name . '" is taken by the team "' . $holder->getName() . '".');
+                }
+                $this->em->getConnection()->insert('classic_team', ['id' => $id, 'name' => $planned->name, 'town_id' => $town->getId()]);
+                $team = $this->em->find(Team::class, $id) ?? throw new RuntimeException('Team ' . $id . ' was not created.');
                 $this->count($this->created, 'teams');
             }
             $this->teams[$planned->name] = $team;

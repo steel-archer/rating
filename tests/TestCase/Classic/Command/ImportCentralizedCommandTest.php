@@ -670,6 +670,66 @@ class ImportCentralizedCommandTest extends KernelTestCase
     }
 
     /**
+     * @throws RandomException
+     */
+    public function testTeamsGetTheIdsOfTeamIdsCsv(): void
+    {
+        self::bootKernel();
+        self::loadFixtures(['Entity/base.yaml']);
+        $this->writeImportFiles();
+        file_put_contents($this->directory . '/team-ids.csv', "team,id\nНомер 6,6\nМінус один,1\nНемає такої,50\n");
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        $result = $this->runImport([]);
+
+        self::assertSame(Command::SUCCESS, $result->getStatusCode(), $result->getDisplay());
+        $entityManager->clear();
+        self::assertSame(6, $entityManager->getRepository(Team::class)->findOneBy(['name' => 'Номер 6'])?->getId());
+        self::assertSame(1, $entityManager->getRepository(Team::class)->findOneBy(['name' => 'Мінус один'])?->getId());
+        self::assertStringContainsString('"Немає такої" (id 50) from team-ids.csv is not in this import', (string) preg_replace('/\s+/', ' ', $result->getDisplay()));
+
+        $repeat = $this->runImport([]);
+        self::assertSame(Command::SUCCESS, $repeat->getStatusCode(), $repeat->getDisplay());
+        self::assertSame(2, $entityManager->getRepository(Team::class)->count(['name' => ['Номер 6', 'Мінус один']]));
+    }
+
+    /**
+     * @throws RandomException
+     */
+    public function testImportIsRolledBackWhenAnIdOfTeamIdsCsvIsTaken(): void
+    {
+        self::bootKernel();
+        $objects = self::loadFixtures(['Entity/base.yaml']);
+        $this->writeImportFiles();
+        $takenId = $objects['team_alpha']->getId();
+        file_put_contents($this->directory . '/team-ids.csv', "team,id\nМінус один," . $takenId . "\n");
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        $result = $this->runImport([]);
+
+        self::assertSame(Command::FAILURE, $result->getStatusCode(), $result->getDisplay());
+        self::assertStringContainsString('is taken by the team "Альфа"', (string) preg_replace('/\s+/', ' ', $result->getDisplay()));
+        self::assertSame(0, $entityManager->getRepository(Tournament::class)->count([]));
+        self::assertNull($entityManager->getRepository(Team::class)->findOneBy(['name' => 'Мінус один']));
+    }
+
+    /**
+     * @throws RandomException
+     */
+    public function testTeamIdsCsvWithADuplicateIsRejected(): void
+    {
+        self::bootKernel();
+        self::loadFixtures(['Entity/base.yaml']);
+        $this->writeImportFiles();
+        file_put_contents($this->directory . '/team-ids.csv', "team,id\nМінус один,5\nНомер 6,5\n");
+
+        $result = $this->runImport(['--dry-run' => true]);
+
+        self::assertSame(Command::FAILURE, $result->getStatusCode(), $result->getDisplay());
+        self::assertStringContainsString('the team or the id is given twice', (string) preg_replace('/\s+/', ' ', $result->getDisplay()));
+    }
+
+    /**
      * @param array<string, mixed> $options
      */
     private function runImport(array $options): CommandTester

@@ -24,6 +24,7 @@ use App\Classic\Import\Source\RatingFilesReader;
 use App\Classic\Import\Source\RatingPlayerMappingReader;
 use App\Classic\Import\Source\SummaryTableReader;
 use App\Classic\Import\Source\TeamAliasReader;
+use App\Classic\Import\Source\TeamIdReader;
 use App\Classic\Import\Team\TeamNameIndex;
 use App\Classic\Import\Team\TeamTownResolver;
 use App\Classic\Import\Text\ImportTextNormalizer;
@@ -69,6 +70,7 @@ final class ImportDistributedCommand extends Command
         private readonly ImportWriter $importWriter,
         private readonly ImportTextNormalizer $normalizer,
         private readonly TeamAliasReader $teamAliasReader,
+        private readonly TeamIdReader $teamIdReader,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     ) {
@@ -177,7 +179,7 @@ final class ImportDistributedCommand extends Command
                 $this->existingPlayerProvider->all(),
                 $squads,
                 $players,
-            );
+            )->withTeamIds($this->teamIdReader->read($directory . '/' . TeamIdReader::FILE_NAME));
         } catch (ParseException | RuntimeException | UnexpectedValueException $ex) {
             $io->error($ex->getMessage());
 
