@@ -68,7 +68,7 @@ class ImportCentralizedCommandTest extends KernelTestCase
 
         self::assertSame($expectedStatus, $tester->getStatusCode(), $tester->getDisplay());
         // Long console messages are wrapped, compare the text with whitespace collapsed.
-        $afterCallback((string) preg_replace('/\s+/', ' ', $tester->getDisplay()));
+        $afterCallback((string) preg_replace('/\s+/', ' ', $tester->getDisplay()), $this->directory);
     }
 
     /**
@@ -199,6 +199,149 @@ class ImportCentralizedCommandTest extends KernelTestCase
                 self::assertMatchesRegularExpression('/Teams\s+2\s/', $display);
                 self::assertStringContainsString('Західний Полюс', $display);
                 self::assertStringContainsString('Західний полюс', $display);
+            },
+        ];
+
+        yield 'people are counted and matched with the database' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => "Назва команди,ПІБ капітана,p2,p3,p4,p5,p6,заміни\n"
+                    . "Мінус один,Шевченко Тарас Григорович,Франко Іван,Іван Франко,Новак Петро Іванович,,,\"Леся Українка, Новак Петро\"\n",
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringContainsString('[DRY RUN] People', $display);
+                self::assertMatchesRegularExpression('/Mentions in the sources\s+6\s/', $display);
+                self::assertMatchesRegularExpression('/People\s+4\s/', $display);
+                self::assertMatchesRegularExpression('/Matched with the database\s+3\s/', $display);
+                self::assertMatchesRegularExpression('/To be created\s+1\s/', $display);
+                self::assertStringContainsString('Nothing to decide', $display);
+            },
+        ];
+
+        yield 'officials from tournaments.yaml are people too' => [
+            'files' => [
+                'tournaments.yaml' => "owner: 'Шевченко Тарас Григорович'\n" . self::TOURNAMENTS_YAML
+                    . "\n        host: 'Новак Петро Іванович'\n",
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertMatchesRegularExpression('/Mentions in the sources\s+3\s/', $display);
+                self::assertMatchesRegularExpression('/Matched with the database\s+1\s/', $display);
+            },
+        ];
+
+        yield 'a name with an unclear word order needs a decision and the dialog is suggested' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => "Назва команди,ПІБ капітана\nМінус один,Альбіна Кіт\n",
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::FAILURE,
+            'afterCallback' => static function (string $display, string $directory): void {
+                self::assertStringContainsString('People that need a decision', $display);
+                self::assertStringContainsString('order unclear', $display);
+                self::assertStringContainsString('Альбіна Кіт', $display);
+                self::assertStringContainsString('app:import:resolve-players', $display);
+                self::assertFileDoesNotExist($directory . '/player-mapping.todo.csv');
+            },
+        ];
+
+        yield 'a decision in player-mapping.csv settles the name' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => "Назва команди,ПІБ капітана\nМінус один,Альбіна Кіт\n",
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+                'player-mapping.csv' => "source_name,player_id,last_name,first_name\nАльбіна Кіт,new,Кіт,Альбіна\n",
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertMatchesRegularExpression('/People\s+1\s/', $display);
+                self::assertStringNotContainsString('People that need a decision', $display);
+            },
+        ];
+
+        yield 'a guessed word order is listed but does not block' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => "Назва команди,ПІБ капітана\nМінус один,Айдер Усеінов\n",
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringContainsString('Order of words guessed by endings', $display);
+                self::assertStringContainsString('Усеінов', $display);
+            },
+        ];
+
+        yield 'people can be listed by a part of the name, the kind of apostrophe does not matter' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => "Назва команди,ПІБ капітана,p2,p3\nМінус один,Лукяненко Андрій Олексійович,Лук'яненко Андрій Олексійович,Шевченко Тарас Григорович\n",
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+                'player-mapping.csv' => "source_name,player_id,last_name,first_name,patronymic\n"
+                    . "Лукяненко Андрій Олексійович,new,Лукʼяненко,Андрій,Олексійович\n"
+                    . "Лук'яненко Андрій Олексійович,new,Лукʼяненко,Андрій,Олексійович\n",
+            ],
+            'options' => ['--dry-run' => true, '--people' => 'Лукʼяненко'],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringContainsString('People matching "Лукʼяненко"', $display);
+                self::assertStringContainsString('Лукʼяненко Андрій Олексійович', $display);
+                self::assertStringContainsString('Лукяненко Андрій Олексійович | Лук\'яненко Андрій Олексійович', $display);
+                self::assertStringNotContainsString('Шевченко Тарас Григорович |', $display);
+            },
+        ];
+
+        yield 'without a text all people are listed' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => "Назва команди,ПІБ капітана,p2\nМінус один,Шевченко Тарас Григорович,Іваненко Іван Петрович\n",
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true, '--people' => null],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertSame(2, substr_count($display, '[DRY RUN] People'));
+                self::assertStringContainsString('Written as', $display);
+                self::assertStringContainsString('Шевченко', $display);
+                self::assertStringContainsString('Іваненко', $display);
+            },
+        ];
+
+        yield 'the list of people is not printed without the option' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringNotContainsString('People matching', $display);
+                self::assertStringNotContainsString('Written as', $display);
+            },
+        ];
+
+        yield 'a mapping to a player that is not in the database is rejected' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+                'player-mapping.csv' => "source_name,player_id\nІваненко Іван,999999\n",
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::FAILURE,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringContainsString('player 999999', $display);
             },
         ];
 

@@ -40,8 +40,15 @@ final readonly class ImportTextNormalizer
      */
     public function teamKey(string $name): string
     {
-        $value = strtr(mb_strtolower($this->collapseSpaces($name)), self::UNIFIED_CHARACTERS);
+        return mb_trim($this->nameKey($name), self::OUTER_QUOTES);
+    }
 
-        return mb_trim($value, self::OUTER_QUOTES);
+    /**
+     * Key of a person's name or any other text: case, spaces, apostrophe kind and
+     * dash length do not matter.
+     */
+    public function nameKey(string $text): string
+    {
+        return strtr(mb_strtolower($this->collapseSpaces($text)), self::UNIFIED_CHARACTERS);
     }
 }
