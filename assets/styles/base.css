@@ -141,6 +141,7 @@ a:hover {
 
 .claim-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 }
 

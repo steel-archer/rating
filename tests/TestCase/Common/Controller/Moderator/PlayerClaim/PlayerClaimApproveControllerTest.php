@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\TestCase\Common\Controller\Moderator\PlayerClaim;
 
+use App\Classic\Service\PlayerService;
+use App\Common\Entity\Player;
 use App\Common\Entity\PlayerClaim;
 use App\Common\Enum\PlayerClaimStatus;
+use App\Common\Repository\TownRepository;
 use App\Common\Service\PlayerClaimService;
 use App\Tests\FixturesTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -44,6 +47,73 @@ class PlayerClaimApproveControllerTest extends WebTestCase
 
         static::assertResponseStatusCodeSame($expectedStatus);
         $afterCallback($objects);
+    }
+
+    public function testLinkingToExistingPlayerRefreshesCachedProfile(): void
+    {
+        $client = static::createClient();
+        // The cache lives in the container, so it has to survive between the requests.
+        $client->disableReboot();
+        $objects = self::loadFixtures([
+            'Entity/base.yaml',
+            'Entity/tournaments.yaml',
+            'Entity/users.yaml',
+            'Entity/player_claims_duplicate.yaml',
+        ]);
+        $client->loginUser($objects['user_admin']);
+
+        $playerService = static::getContainer()->get(PlayerService::class);
+        $playerId = $objects['player_duplicate_free']->getId();
+
+        // Warm the cache: the profile is served with the old town and no patronymic.
+        static::assertSame('Київ', $playerService->get($playerId)->townName);
+        static::assertSame('Дублікатенко Петро', $playerService->get($playerId)->fullName);
+
+        $client->request(
+            'POST',
+            '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            json_encode(['playerId' => $playerId], JSON_THROW_ON_ERROR),
+        );
+
+        static::assertResponseStatusCodeSame(200);
+        $profile = $playerService->get($playerId);
+        static::assertSame('Львів', $profile->townName);
+        static::assertSame('Дублікатенко Петро Олегович', $profile->fullName);
+    }
+
+    public function testCreatingNewTownRefreshesCachedTownSuggestions(): void
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $objects = self::loadFixtures([
+            'Entity/base.yaml',
+            'Entity/tournaments.yaml',
+            'Entity/users.yaml',
+            'Entity/player_claims_new_town.yaml',
+        ]);
+        $client->loginUser($objects['user_admin']);
+
+        $townRepository = static::getContainer()->get(TownRepository::class);
+
+        // Warm the cache: the town does not exist yet.
+        static::assertSame([], $townRepository->suggest('Зовсім Нове'));
+
+        $client->request(
+            'POST',
+            '/moderator/player-claims/' . $objects['player_claim_new_with_town_name']->getId() . '/approve',
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            json_encode(['townName' => 'Зовсім Нове Місто'], JSON_THROW_ON_ERROR),
+        );
+
+        static::assertResponseStatusCodeSame(200);
+        $suggestions = $townRepository->suggest('Зовсім Нове');
+        static::assertCount(1, $suggestions);
+        static::assertSame('Зовсім Нове Місто', $suggestions[0]->name);
     }
 
     /**
@@ -160,6 +230,357 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             ),
             'expectedStatus' => 422,
             'afterCallback' => static function () {
+            },
+        ];
+
+        $duplicateFixtures = [
+            'Entity/base.yaml',
+            'Entity/tournaments.yaml',
+            'Entity/users.yaml',
+            'Entity/player_claims_duplicate.yaml',
+        ];
+
+        yield 'new claim is linked to existing player and takes data from the claim' => [
+            'fixtures' => $duplicateFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['townName' => null, 'playerId' => $objects['player_duplicate_free']->getId()], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $doctrine = static::getContainer()->get('doctrine');
+                $claim = $doctrine->getRepository(PlayerClaim::class)->find($objects['player_claim_new_duplicate']->getId());
+                static::assertSame(PlayerClaimStatus::Approved, $claim->getStatus());
+                $player = $claim->getUser()->getPlayer();
+                static::assertSame($objects['player_duplicate_free']->getId(), $player->getId());
+                static::assertSame($player->getId(), $claim->getPlayer()->getId());
+                static::assertSame('Олегович', $player->getPatronymic());
+                static::assertSame('Львів', $player->getTown()->getName());
+                static::assertCount(1, $doctrine->getRepository(Player::class)->findBy(['lastName' => 'Дублікатенко']));
+            },
+        ];
+
+        yield 'new claim linked to existing player uses patronymic and town edited by moderator' => [
+            'fixtures' => $duplicateFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(
+                    [
+                        'townName' => 'Київ',
+                        'patronymic' => 'Петрович',
+                        'playerId' => $objects['player_duplicate_free']->getId(),
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_duplicate']->getId());
+                $player = $claim->getUser()->getPlayer();
+                static::assertSame($objects['player_duplicate_free']->getId(), $player->getId());
+                static::assertSame('Петрович', $player->getPatronymic());
+                static::assertSame($objects['town_kyiv']->getId(), $player->getTown()->getId());
+            },
+        ];
+
+        yield 'new claim without player id still creates a new player with edited patronymic' => [
+            'fixtures' => $duplicateFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['townName' => null, 'patronymic' => 'Іванович'], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $doctrine = static::getContainer()->get('doctrine');
+                $claim = $doctrine->getRepository(PlayerClaim::class)->find($objects['player_claim_new_duplicate']->getId());
+                $player = $claim->getUser()->getPlayer();
+                static::assertNotSame($objects['player_duplicate_free']->getId(), $player->getId());
+                static::assertSame('Іванович', $player->getPatronymic());
+                static::assertCount(2, $doctrine->getRepository(Player::class)->findBy(['lastName' => 'Дублікатенко']));
+            },
+        ];
+
+        $similarFixtures = [
+            'Entity/base.yaml',
+            'Entity/tournaments.yaml',
+            'Entity/users.yaml',
+            'Entity/player_claims_similar.yaml',
+        ];
+
+        yield 'linking overwrites player names with the ones corrected by the moderator' => [
+            'fixtures' => $similarFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_similar']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(
+                    [
+                        'playerId' => $objects['player_similar_free']->getId(),
+                        'lastName' => 'Андрюхіна',
+                        'firstName' => 'Сергійко',
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_similar']->getId());
+                $player = $claim->getUser()->getPlayer();
+                static::assertSame($objects['player_similar_free']->getId(), $player->getId());
+                static::assertSame('Андрюхіна', $player->getLastName());
+                static::assertSame('Сергійко', $player->getFirstName());
+            },
+        ];
+
+        yield 'linking overwrites player names with the submitted ones when the moderator did not edit them' => [
+            'fixtures' => $similarFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_similar']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['playerId' => $objects['player_similar_free']->getId()], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_similar']->getId());
+                $player = $claim->getUser()->getPlayer();
+                static::assertSame($objects['player_similar_free']->getId(), $player->getId());
+                static::assertSame('Андрюхін', $player->getLastName());
+                // The claim spelling wins, so a typo made by the user is not filtered out.
+                static::assertSame('Сергї', $player->getFirstName());
+            },
+        ];
+
+        yield 'linking to player who already has an account returns 422' => [
+            'fixtures' => $duplicateFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['playerId' => $objects['player_shevchenko']->getId()], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_duplicate']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
+                static::assertNull($claim->getUser()->getPlayer());
+            },
+        ];
+
+        yield 'linking to non-existent player returns 422' => [
+            'fixtures' => $duplicateFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['playerId' => 999999], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_duplicate']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
+            },
+        ];
+
+        yield 'non-positive player id returns 422' => [
+            'fixtures' => $duplicateFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['playerId' => 0], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function () {
+            },
+        ];
+
+        $noLocationFixtures = [
+            'Entity/base.yaml',
+            'Entity/countries_baltic.yaml',
+            'Entity/tournaments.yaml',
+            'Entity/users.yaml',
+            'Entity/player_claims_no_location.yaml',
+        ];
+
+        yield 'moderator corrects names and sets country and town missing in the claim' => [
+            'fixtures' => $noLocationFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_no_location']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(
+                    [
+                        'lastName' => 'Андрюхін',
+                        'firstName' => 'Сергій',
+                        'patronymic' => 'Олексійович',
+                        'countryId' => $objects['country_lithuania']->getId(),
+                        'townName' => 'Вільнюс',
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_no_location']->getId());
+                static::assertSame(PlayerClaimStatus::Approved, $claim->getStatus());
+                $player = $claim->getUser()->getPlayer();
+                static::assertNotNull($player);
+                static::assertSame('Андрюхін', $player->getLastName());
+                static::assertSame('Сергій', $player->getFirstName());
+                static::assertSame('Олексійович', $player->getPatronymic());
+                static::assertSame($objects['town_vilnius']->getId(), $player->getTown()->getId());
+            },
+        ];
+
+        yield 'moderator creates a new town in the country chosen for a claim without location' => [
+            'fixtures' => $noLocationFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_no_location']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(
+                    ['countryId' => $objects['country_latvia']->getId(), 'townName' => 'Даугавпілс'],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_no_location']->getId());
+                $player = $claim->getUser()->getPlayer();
+                // Names that the moderator left untouched are kept as submitted.
+                static::assertSame('Сергї', $player->getFirstName());
+                static::assertSame('Даугавпілс', $player->getTown()->getName());
+                static::assertSame('Латвія', $player->getTown()->getCountry()->getName());
+            },
+        ];
+
+        yield 'town without any country returns 422 and keeps the claim pending' => [
+            'fixtures' => $noLocationFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_no_location']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['townName' => 'Вільнюс'], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_no_location']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
+                static::assertNull($claim->getUser()->getPlayer());
+            },
+        ];
+
+        yield 'unknown country id returns 422' => [
+            'fixtures' => $noLocationFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_no_location']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['countryId' => 999999], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_no_location']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
+            },
+        ];
+
+        yield 'changing country drops the town chosen by the user' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/countries_baltic.yaml',
+                'Entity/tournaments.yaml',
+                'Entity/users.yaml',
+                'Entity/player_claims.yaml',
+            ],
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_pending']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['countryId' => $objects['country_lithuania']->getId()], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_pending']->getId());
+                $player = $claim->getUser()->getPlayer();
+                static::assertNotNull($player);
+                // The claim's own town (Kyiv) belongs to Ukraine, so it must not stay with a Lithuanian player.
+                static::assertNull($player->getTown());
+            },
+        ];
+
+        yield 'player id on a claim to an existing player returns 422' => [
+            'fixtures' => $claimFixtures,
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_pending']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode(['playerId' => $objects['player_shevchenko']->getId()], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_pending']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
             },
         ];
 

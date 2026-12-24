@@ -110,13 +110,26 @@ function initPlayerClaimActions() {
         if (approveBtn) {
             const id = /** @type {HTMLElement} */ (approveBtn).dataset.playerClaimApprove || '';
             const row = approveBtn.closest('tr');
-            const townInput = row ? /** @type {HTMLInputElement|null} */ (row.querySelector('[data-suggest-input]')) : null;
-            const townName = townInput ? townInput.value.trim() : null;
+            /**
+             * @param {string} selector
+             * @returns {string|null}
+             */
+            const fieldValue = (selector) => {
+                const field = row ? /** @type {HTMLInputElement|null} */ (row.querySelector(selector)) : null;
+                return field ? field.value.trim() || null : null;
+            };
+            const townName = fieldValue('[data-claim-town]');
+            const patronymic = fieldValue('[data-claim-patronymic]');
+            const lastName = fieldValue('[data-claim-last-name]');
+            const firstName = fieldValue('[data-claim-first-name]');
+            const countryId = parseInt(fieldValue('[data-claim-country]') || '') || null;
+            // Set only on the "approve and link to existing player" buttons.
+            const playerId = parseInt(/** @type {HTMLElement} */ (approveBtn).dataset.playerId || '') || null;
             buttonAction(
                 `/moderator/player-claims/${id}/approve`,
                 /** @type {HTMLButtonElement} */ (approveBtn),
                 {
-                    data: { townName: townName || null },
+                    data: { townName, patronymic, playerId, lastName, firstName, countryId },
                     onSuccess: () => removeClaimRow(approveBtn),
                 },
             );

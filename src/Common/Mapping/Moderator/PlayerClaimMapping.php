@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Common\Mapping\Moderator;
 
 use App\Common\DTO\Response\Moderator\PlayerClaimDTO;
+use App\Common\DTO\Response\Moderator\PlayerClaimDuplicateDTO;
+use App\Common\Entity\Player;
 use App\Common\Entity\PlayerClaim;
 use App\Common\Mapping\AsMapper;
+use App\Common\Mapping\Mapper;
 use App\Common\Mapping\MappingInterface;
 
 #[AsMapper(source: PlayerClaim::class, destination: PlayerClaimDTO::class)]
@@ -25,6 +28,11 @@ final class PlayerClaimMapping implements MappingInterface
         $country = $source->getCountry() ?? $town?->getCountry() ?? $player?->getTown()?->getCountry();
         $countryName = $country?->getName();
 
+        /** @var array<int, list<Player>> $duplicatePlayers */
+        $duplicatePlayers = $context['duplicates'] ?? [];
+        /** @var Mapper $mapper */
+        $mapper = $context['mapper'];
+
         return new $destinationClass(
             id: $source->getId(),
             userEmail: $source->getUser()->getEmail(),
@@ -40,6 +48,10 @@ final class PlayerClaimMapping implements MappingInterface
             townIsNew: $town === null && $townName !== null,
             countryName: $countryName,
             countryId: $country?->getId(),
+            duplicates: $mapper->mapMultiple(
+                $duplicatePlayers[$source->getId()] ?? [],
+                PlayerClaimDuplicateDTO::class,
+            ),
         );
     }
 }
