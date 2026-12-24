@@ -7,6 +7,7 @@ namespace App\Common\Controller\Moderator\PlayerClaim;
 use App\Common\DTO\Response\Moderator\PlayerClaimDTO;
 use App\Common\Mapping\Mapper;
 use App\Common\Repository\PlayerClaimRepository;
+use App\Common\Repository\PlayerRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -14,10 +15,19 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/moderator/player-claims', name: 'moderator_player_claims', methods: ['GET'])]
 class ListController extends AbstractController
 {
-    public function __invoke(PlayerClaimRepository $claimRepository, Mapper $mapper): Response
-    {
+    public function __invoke(
+        PlayerClaimRepository $claimRepository,
+        PlayerRepository $playerRepository,
+        Mapper $mapper,
+    ): Response {
+        $claims = $claimRepository->findPending();
+
         return $this->render('moderator/player_claims.html.twig', [
-            'claims' => $mapper->mapMultiple($claimRepository->findPending(), PlayerClaimDTO::class),
+            'claims' => $mapper->mapMultiple(
+                $claims,
+                PlayerClaimDTO::class,
+                ['duplicates' => $playerRepository->findFreeDuplicatesForClaims($claims)],
+            ),
         ]);
     }
 }

@@ -208,12 +208,14 @@ maintenance:
 
 moderator:
   approve: 'Схвалити'
+  approve_link_player: 'Схвалити й привʼязати до: %name%'
   no_pending_claims: 'Немає заявок на розгляд'
   no_tournament_claims_approved: 'Немає схвалених турнірів'
   no_tournament_claims_pending: 'Немає турнірів на розгляд'
   no_tournament_claims_rejected: 'Немає відхилених турнірів'
   no_venue_claims: 'Немає майданчиків на розгляд'
   player_claim_details: 'Деталі'
+  player_claim_duplicates: 'Схожі гравці без акаунта:'
   player_claim_existing: 'Існуючий гравець'
   player_claim_new: 'Новий гравець'
   player_claim_type: 'Тип'

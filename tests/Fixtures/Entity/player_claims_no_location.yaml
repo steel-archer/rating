@@ -1,0 +1,17 @@
+App\Common\Entity\User:
+    user_claim_no_location:
+        email: 'claim_no_location@example.com'
+        googleId: 'google_claim_no_location'
+        roles: []
+        player: null
+App\Common\Entity\PlayerClaim:
+    player_claim_new_no_location:
+        user: '@user_claim_no_location'
+        player: null
+        lastName: 'Андрюхін'
+        firstName: 'Сергї'
+        patronymic: null
+        town: null
+        townName: null
+        country: null
+        status: 'pending'

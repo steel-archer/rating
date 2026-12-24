@@ -23,7 +23,7 @@ class ApproveController extends AbstractController
         PlayerClaimService $claimService,
     ): JsonResponse {
         try {
-            $claimService->approve($id, $dto->townName);
+            $claimService->approve($id, $dto);
         } catch (PlayerClaimException $ex) {
             return $this->json(['error' => $ex->getMessage()], 422);
         }

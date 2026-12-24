@@ -6,6 +6,7 @@ namespace App\Common\Service;
 
 use App\Common\DTO\Request\ClaimExistingRequestDTO;
 use App\Common\DTO\Request\ClaimNewRequestDTO;
+use App\Common\DTO\Request\PlayerClaimApproveRequestDTO;
 use App\Common\Entity\Country;
 use App\Common\Entity\Player;
 use App\Common\Entity\PlayerClaim;
@@ -40,7 +41,7 @@ class PlayerClaimService
      * @throws InvalidArgumentException
      * @throws PlayerClaimException
      */
-    public function approve(int $id, ?string $townName = null): void
+    public function approve(int $id, PlayerClaimApproveRequestDTO $dto = new PlayerClaimApproveRequestDTO()): void
     {
         $claim = $this->findPendingClaim($id);
 
@@ -48,12 +49,24 @@ class PlayerClaimService
             throw new PlayerClaimException('User already has a player.');
         }
 
-        if ($claim->isNew()) {
-            $townName = $townName ?? $claim->getTown()?->getName() ?? $claim->getTownName();
-            $claim->setTown($this->resolveTown($townName, $claim));
+        if ($dto->playerId !== null && !$claim->isNew()) {
+            throw new PlayerClaimException('common.error');
         }
 
-        $player = $claim->isNew() ? $this->createPlayer($claim) : $this->resolveExistingPlayer($claim);
+        $isNewPlayerClaim = $claim->isNew();
+        $townCreated = false;
+
+        if ($isNewPlayerClaim) {
+            $this->applyModeratorEdits($claim, $dto);
+            // A town without an id has just been created and is not in the cached suggestions yet.
+            $townCreated = $claim->getTown() !== null && $claim->getTown()->getId() === null;
+        }
+
+        $player = match (true) {
+            !$claim->isNew() => $this->resolveExistingPlayer($claim),
+            $dto->playerId !== null => $this->mergeIntoExistingPlayer($claim, $dto->playerId),
+            default => $this->createPlayer($claim),
+        };
 
         $claim->getUser()->setPlayer($player);
         $claim->setStatus(PlayerClaimStatus::Approved);
@@ -61,7 +74,19 @@ class PlayerClaimService
 
         $this->claimRepository->rejectOtherPendingClaims($claim);
 
-        $this->cache->invalidateTags([CacheTag::ModerationCounts->value]);
+        $tags = [CacheTag::ModerationCounts->value];
+
+        if ($isNewPlayerClaim && $dto->playerId !== null) {
+            // An existing player was changed, so everything cached about them is stale.
+            $tags[] = CacheTag::player($player->getId());
+            $tags[] = CacheTag::playerSquad($player->getId());
+        }
+
+        if ($townCreated) {
+            $tags[] = CacheTag::Towns->value;
+        }
+
+        $this->cache->invalidateTags($tags);
     }
 
     /**
@@ -198,6 +223,89 @@ class PlayerClaimService
         $player->setPatronymic($claim->getPatronymic());
         $player->setTown($claim->getTown());
         $this->em->persist($player);
+
+        return $player;
+    }
+
+    /**
+     * Applies the values the moderator corrected in the claim row (names, patronymic,
+     * country, town). Empty values keep what the user submitted.
+     *
+     * @param PlayerClaim $claim
+     * @param PlayerClaimApproveRequestDTO $dto
+     * @throws PlayerClaimException
+     */
+    private function applyModeratorEdits(PlayerClaim $claim, PlayerClaimApproveRequestDTO $dto): void
+    {
+        if ($dto->lastName !== null && $dto->lastName !== '') {
+            $claim->setLastName($dto->lastName);
+        }
+
+        if ($dto->firstName !== null && $dto->firstName !== '') {
+            $claim->setFirstName($dto->firstName);
+        }
+
+        if ($dto->patronymic !== null && $dto->patronymic !== '') {
+            $claim->setPatronymic($dto->patronymic);
+        }
+
+        if ($dto->countryId !== null) {
+            $country = $this->countryRepository->find($dto->countryId)
+                ?? throw new PlayerClaimException('player_claim.country_not_found');
+
+            // A town chosen by the user belongs to the old country, so it no longer applies.
+            if ($claim->getTown() !== null && $claim->getTown()->getCountry()->getId() !== $country->getId()) {
+                $claim->setTown(null);
+            }
+
+            $claim->setCountry($country);
+        }
+
+        $townName = $dto->townName ?? $claim->getTown()?->getName() ?? $claim->getTownName();
+
+        if ($townName !== null && $townName !== '' && $this->resolveCountry($claim) === null) {
+            throw new PlayerClaimException('player_claim.country_required');
+        }
+
+        $claim->setTown($this->resolveTown($townName, $claim));
+    }
+
+    /**
+     * Links a "new player" claim to an already existing player without an account.
+     * The data submitted by the user (and edited by the moderator) overwrites the
+     * player's names, patronymic and town; empty values leave the stored ones untouched.
+     *
+     * @param PlayerClaim $claim
+     * @param int $playerId
+     * @return Player
+     * @throws PlayerClaimException
+     */
+    private function mergeIntoExistingPlayer(PlayerClaim $claim, int $playerId): Player
+    {
+        $player = $this->playerRepository->find($playerId)
+            ?? throw new PlayerClaimException('common.not_found');
+
+        if ($this->userRepository->findOneBy(['player' => $player]) !== null) {
+            throw new PlayerClaimException('Player is already claimed.');
+        }
+
+        if ($claim->getLastName() !== '') {
+            $player->setLastName($claim->getLastName());
+        }
+
+        if ($claim->getFirstName() !== null && $claim->getFirstName() !== '') {
+            $player->setFirstName($claim->getFirstName());
+        }
+
+        if ($claim->getPatronymic() !== null && $claim->getPatronymic() !== '') {
+            $player->setPatronymic($claim->getPatronymic());
+        }
+
+        if ($claim->getTown() !== null) {
+            $player->setTown($claim->getTown());
+        }
+
+        $claim->setPlayer($player);
 
         return $player;
     }

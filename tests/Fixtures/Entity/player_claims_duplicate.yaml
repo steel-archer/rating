@@ -1,0 +1,21 @@
+App\Common\Entity\Player:
+    player_duplicate_free:
+        lastName: 'Дублікатенко'
+        firstName: 'Петро'
+        patronymic: null
+        town: '@town_kyiv'
+App\Common\Entity\User:
+    user_claim_duplicate:
+        email: 'claim_duplicate@example.com'
+        googleId: 'google_claim_duplicate'
+        roles: []
+        player: null
+App\Common\Entity\PlayerClaim:
+    player_claim_new_duplicate:
+        user: '@user_claim_duplicate'
+        player: null
+        lastName: 'Дублікатенко'
+        firstName: 'Петро'
+        patronymic: 'Олегович'
+        town: '@town_lviv'
+        status: 'pending'

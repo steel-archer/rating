@@ -21,6 +21,8 @@ final readonly class PlayerClaimDTO
         public bool $townIsNew,
         public ?string $countryName,
         public ?int $countryId,
+        /** @var list<PlayerClaimDuplicateDTO> */
+        public array $duplicates = [],
     ) {
     }
 }

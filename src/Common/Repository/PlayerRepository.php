@@ -10,9 +10,11 @@ use App\Common\DTO\Response\Player\FreePlayerListItemDTO;
 use App\Common\DTO\Response\Player\PlayerListItemDTO;
 use App\Common\DTO\Response\SuggestItemDTO;
 use App\Common\Entity\Player;
+use App\Common\Entity\PlayerClaim;
 use App\Common\Entity\Season;
 use App\Common\Entity\User;
 use App\Common\Helper\LikeEscape;
+use App\Common\Helper\NameSimilarity;
 use App\Common\Mapping\Mapper;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\NonUniqueResultException;
@@ -24,6 +26,11 @@ use Doctrine\Persistence\ManagerRegistry;
 class PlayerRepository extends ServiceEntityRepository
 {
     private const int PER_PAGE = 50;
+
+    /**
+     * Number of leading letters used to pick candidates for the duplicate search.
+     */
+    private const int DUPLICATE_PREFIX_LENGTH = 2;
 
     public function __construct(
         ManagerRegistry $registry,
@@ -144,6 +151,94 @@ class PlayerRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
 
         return max(1, (int) ceil($total / self::PER_PAGE));
+    }
+
+    /**
+     * Finds players without an account whose last and first names are the same as in the
+     * "new player" claims or differ by a typo, so a moderator can link a claim instead of
+     * creating a duplicate. The closest matches come first.
+     *
+     * @param list<PlayerClaim> $claims
+     * @return array<int, list<Player>> players grouped by claim id
+     */
+    public function findFreeDuplicatesForClaims(array $claims): array
+    {
+        $newClaims = array_values(array_filter($claims, static fn(PlayerClaim $claim): bool => $claim->isNew()));
+
+        if ($newClaims === []) {
+            return [];
+        }
+
+        $qb = $this->createQueryBuilder('p')
+            ->select('p.id', 'p.lastName', 'p.firstName')
+            ->leftJoin('p.user', 'u')
+            ->andWhere('u.id IS NULL');
+
+        $conditions = $qb->expr()->orX();
+
+        foreach ($newClaims as $index => $claim) {
+            // A typo rarely hits the first letters of both names, so either prefix is enough to become a candidate.
+            $conditions->add("p.lastName LIKE :lastName$index");
+            $qb->setParameter("lastName$index", LikeEscape::startsWith(mb_substr($claim->getLastName(), 0, self::DUPLICATE_PREFIX_LENGTH)));
+
+            if ($claim->getFirstName() !== null && $claim->getFirstName() !== '') {
+                $conditions->add("p.firstName LIKE :firstName$index");
+                $qb->setParameter("firstName$index", LikeEscape::startsWith(mb_substr($claim->getFirstName(), 0, self::DUPLICATE_PREFIX_LENGTH)));
+            }
+        }
+
+        $candidates = $qb->andWhere($conditions)->getQuery()->getArrayResult();
+
+        /** @var array<int, array<int, int>> $distancesByClaim claim id => player id => total distance */
+        $distancesByClaim = [];
+
+        foreach ($newClaims as $claim) {
+            foreach ($candidates as $candidate) {
+                if (
+                    !NameSimilarity::isSimilar($claim->getLastName(), $candidate['lastName'])
+                    || !NameSimilarity::isSimilar($claim->getFirstName() ?? '', $candidate['firstName'])
+                ) {
+                    continue;
+                }
+
+                $distancesByClaim[(int) $claim->getId()][$candidate['id']] =
+                    NameSimilarity::distance($claim->getLastName(), $candidate['lastName'])
+                    + NameSimilarity::distance($claim->getFirstName() ?? '', $candidate['firstName']);
+            }
+        }
+
+        if ($distancesByClaim === []) {
+            return [];
+        }
+
+        $playerIds = array_values(array_unique(array_merge(...array_map('array_keys', $distancesByClaim))));
+
+        /** @var list<Player> $players */
+        $players = $this->createQueryBuilder('p')
+            ->leftJoin('p.town', 'town')
+            ->addSelect('town')
+            ->where('p.id IN (:ids)')
+            ->setParameter('ids', $playerIds)
+            ->getQuery()
+            ->getResult();
+
+        $playersById = [];
+
+        foreach ($players as $player) {
+            $playersById[$player->getId()] = $player;
+        }
+
+        $result = [];
+
+        foreach ($distancesByClaim as $claimId => $distances) {
+            asort($distances);
+
+            foreach (array_keys($distances) as $playerId) {
+                $result[$claimId][] = $playersById[$playerId];
+            }
+        }
+
+        return $result;
     }
 
     /**

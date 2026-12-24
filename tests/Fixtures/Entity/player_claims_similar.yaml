@@ -1,0 +1,32 @@
+App\Common\Entity\Player:
+    player_similar_free:
+        lastName: 'Андрюхін'
+        firstName: 'Сергій'
+        patronymic: null
+        town: '@town_kyiv'
+    player_similar_other_first_name:
+        lastName: 'Андрюхін'
+        firstName: 'Олександр'
+        patronymic: null
+        town: null
+    player_similar_other_last_name:
+        lastName: 'Петренко'
+        firstName: 'Сергій'
+        patronymic: null
+        town: null
+App\Common\Entity\User:
+    user_claim_similar:
+        email: 'claim_similar@example.com'
+        googleId: 'google_claim_similar'
+        roles: []
+        player: null
+App\Common\Entity\PlayerClaim:
+    player_claim_new_similar:
+        user: '@user_claim_similar'
+        player: null
+        lastName: 'Андрюхін'
+        firstName: 'Сергї'
+        patronymic: null
+        town: null
+        country: null
+        status: 'pending'
