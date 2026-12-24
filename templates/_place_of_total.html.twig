@@ -1,0 +1,6 @@
+{%- if place -%}
+    {{- place == place|round(0) ? place|number_format(0) : place -}}
+    {%- if teamsCount %}/{{ teamsCount }}{% endif -%}
+{%- else -%}
+    —
+{%- endif -%}

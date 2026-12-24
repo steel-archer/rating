@@ -15,7 +15,7 @@ final class TournamentAppearanceMapping implements MappingInterface
 {
     /**
      * @param TournamentSessionTeamPlayer $source
-     * @param array{places?: array<int, int>} $context
+     * @param array{places?: array<int, float>, teamsCounts?: array<int, int>} $context
      * @return TournamentAppearanceDTO
      */
     public function map(mixed $source, string $destinationClass, array $context = []): object
@@ -42,6 +42,7 @@ final class TournamentAppearanceMapping implements MappingInterface
             isLegionary: $source->isLegionary(),
             oneTimeName: $sessionTeam->getOneTimeName(),
             isOnline: $session->isOnline(),
+            teamsCount: $resultsHidden ? null : ($context['teamsCounts'][$sessionTeam->getId()] ?? null),
         );
     }
 }

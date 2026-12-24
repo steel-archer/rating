@@ -22,6 +22,7 @@ final readonly class TournamentEntryDTO
         public array $players = [],
         public ?string $oneTimeName = null,
         public bool $isOnline = false,
+        public ?int $teamsCount = null,
     ) {
         $this->baseSquadCount = count(array_filter($players, static fn(TournamentPlayerDTO $p) => $p->isBaseSquad));
     }

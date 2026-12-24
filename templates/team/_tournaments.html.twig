@@ -35,7 +35,7 @@
                             {% endfor %}
                         </td>
                         {% endif %}
-                        <td>{{ entry.place ? (entry.place == entry.place|round(0) ? entry.place|number_format(0) : entry.place) : '—' }}</td>
+                        <td>{{ include('_place_of_total.html.twig', {place: entry.place, teamsCount: entry.teamsCount}, with_context: false) }}</td>
                         <td>{{ entry.score is not null ? (entry.maxScore ? entry.score ~ '/' ~ entry.maxScore : entry.score) : '—' }}</td>
                     </tr>
                 {% endfor %}

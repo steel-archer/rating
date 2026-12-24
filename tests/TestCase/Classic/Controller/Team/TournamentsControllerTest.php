@@ -90,6 +90,10 @@ class TournamentsControllerTest extends WebTestCase
                 // scores with maxScore
                 static::assertStringContainsString('25/36', $allText);
                 static::assertStringContainsString('40/60', $allText);
+                // place is shown together with the number of ranked teams
+                $placeCells = $rows->each(static fn(Crawler $row) => trim($row->filter('td')->eq(5)->text()));
+                sort($placeCells);
+                static::assertSame(['1/1', '2/3'], $placeCells);
 
                 // online indicator present (spring Kyiv session is online)
                 static::assertStringContainsString('On', $allText);

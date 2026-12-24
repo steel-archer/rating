@@ -23,6 +23,7 @@ final readonly class TournamentAppearanceDTO
         public bool $isLegionary,
         public ?string $oneTimeName = null,
         public bool $isOnline = false,
+        public ?int $teamsCount = null,
     ) {
     }
 }

@@ -25,7 +25,7 @@
                         <td class="one-time-name-hint">{% if appearance.oneTimeName %}<span data-tooltip="{{ 'team.base_name'|trans({'%name%': appearance.teamName ~ ' (' ~ appearance.teamTownName ~ ')'}) }}">^</span>{% endif %}</td>
                         <td>{{ include('_team_name.html.twig', {teamId: appearance.teamId, teamName: appearance.teamName, oneTimeName: appearance.oneTimeName, turboFrame: true}, with_context: false) }}{% if appearance.isLegionary %} <em>(не в складі)</em>{% endif %}</td>
                         <td>{{ appearance.teamLocation }}</td>
-                        <td>{{ appearance.place ? (appearance.place == appearance.place|round(0) ? appearance.place|number_format(0) : appearance.place) : '—' }}</td>
+                        <td>{{ include('_place_of_total.html.twig', {place: appearance.place, teamsCount: appearance.teamsCount}, with_context: false) }}</td>
                         <td>{{ appearance.score is not null ? (appearance.maxScore ? appearance.score ~ '/' ~ appearance.maxScore : appearance.score) : '—' }}</td>
                     </tr>
                 {% endfor %}
