@@ -72,6 +72,15 @@ h2 {
     margin: 0 8px;
 }
 
+/* No separator dot before a badge; badges are separated by a gap instead. */
+.meta span.badge::before {
+    content: none;
+}
+
+.meta .badge + .badge {
+    margin-left: 8px;
+}
+
 /* Free-form venue description: break long URLs so they don't overflow the card or table cell. */
 .venue-description {
     overflow-wrap: anywhere;
