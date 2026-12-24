@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Classic\Command;
 
+use App\Classic\Import\Check\AnswerCheckRunner;
 use App\Classic\Import\Person\PlayerResolutionRunner;
+use App\Classic\Import\Report\AnswerReportPrinter;
+use App\Classic\Import\Report\AnswerReportWriter;
 use App\Classic\Import\Report\PlayerReportPrinter;
 use App\Classic\Import\Report\TeamReportPrinter;
 use App\Classic\Import\Source\ImportSourceLoader;
@@ -23,7 +26,7 @@ use UnexpectedValueException;
 
 #[AsCommand(
     name: 'app:import:centralized',
-    description: 'Import historical centralized tournaments (currently only the dry-run check of teams and people)',
+    description: 'Import historical centralized tournaments (currently only the dry-run check of teams, people, answers and results)',
 )]
 final class ImportCentralizedCommand extends Command
 {
@@ -35,6 +38,9 @@ final class ImportCentralizedCommand extends Command
         private readonly TeamReportPrinter $teamReportPrinter,
         private readonly PlayerResolutionRunner $playerResolutionRunner,
         private readonly PlayerReportPrinter $playerReportPrinter,
+        private readonly AnswerCheckRunner $answerCheckRunner,
+        private readonly AnswerReportPrinter $answerReportPrinter,
+        private readonly AnswerReportWriter $answerReportWriter,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     ) {
@@ -55,6 +61,12 @@ final class ImportCentralizedCommand extends Command
                 InputOption::VALUE_OPTIONAL,
                 'List the resolved people whose name contains the text (all people when no text is given)',
                 false,
+            )
+            ->addOption(
+                'report',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Write the full check of answers and results into this Markdown file',
             )
             ->addOption(
                 'dry-run',
@@ -82,6 +94,11 @@ final class ImportCentralizedCommand extends Command
         try {
             $sources = $this->sourceLoader->load($directory);
             $players = $this->playerResolutionRunner->run($sources, $directory);
+            $checks = $this->answerCheckRunner->run($sources);
+            $reportPath = $input->getOption('report');
+            if (is_string($reportPath) && trim($reportPath) !== '') {
+                $this->answerReportWriter->write(trim($reportPath), $checks);
+            }
         } catch (ParseException | RuntimeException | UnexpectedValueException $ex) {
             $io->error($ex->getMessage());
 
@@ -95,6 +112,7 @@ final class ImportCentralizedCommand extends Command
         );
         $unresolved += $this->playerReportPrinter->print($io, $players);
 
+        $unresolved += $this->answerReportPrinter->print($io, $checks);
         $peopleQuery = $input->getOption('people');
         if ($peopleQuery !== false) {
             $this->playerReportPrinter->printPeople($io, $players, is_string($peopleQuery) ? $peopleQuery : '');

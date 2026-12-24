@@ -30,6 +30,8 @@
                                     {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser, turboFrame: true}, with_context: false) }}
                                     {%- if player.isCaptain %} (к){% endif -%}
                                 </div>
+                            {% else %}
+                                <span class="squad-unknown" title="{{ 'squad.unknown_hint'|trans }}">{{ 'squad.unknown'|trans }}</span>
                             {% endfor %}
                         </td>
                         {% endif %}

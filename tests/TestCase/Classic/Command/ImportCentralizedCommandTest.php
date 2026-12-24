@@ -25,6 +25,17 @@ class ImportCentralizedCommandTest extends KernelTestCase
                 squads_file: squads.csv
         YAML;
 
+    private const string STRUCTURED_YAML = <<<'YAML'
+        tournaments:
+            -   name: 'Тестовий турнір'
+                files:
+                    answers_file: answers.csv
+                squads_file: squads.csv
+                results_file: results.csv
+                questions_per_tour: [1, 1]
+                removed_questions: [2]
+        YAML;
+
     private const string SQUADS_CSV = "Назва команди,ПІБ капітана\nМінус один,Іваненко Іван\n";
 
     private string $directory;
@@ -64,6 +75,10 @@ class ImportCentralizedCommandTest extends KernelTestCase
 
         $application = new Application(self::$kernel);
         $tester = new CommandTester($application->find('app:import:centralized'));
+        $options = array_map(
+            fn(mixed $value): mixed => $value === 'REPORT' ? $this->directory . '/report.md' : $value,
+            $options,
+        );
         $tester->execute(['directory' => $this->directory] + $options);
 
         self::assertSame($expectedStatus, $tester->getStatusCode(), $tester->getDisplay());
@@ -345,6 +360,82 @@ class ImportCentralizedCommandTest extends KernelTestCase
             },
         ];
 
+        yield 'answers match the results sheet, removed questions do not count' => [
+            'files' => [
+                'tournaments.yaml' => self::STRUCTURED_YAML,
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => "team_no,team,city,tour,question,correct\n1,Мінус один,Київ,1,1,1\n1,Мінус один,Київ,2,2,1\n",
+                'results.csv' => "№,Команда,Місто,1 тур,2 тур,Сума\n1,Мінус один,Київ,1,0,1\n",
+            ],
+            'options' => ['--dry-run' => true, '--report' => 'REPORT'],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display, string $directory): void {
+                self::assertStringContainsString('[DRY RUN] Answers and results', $display);
+                self::assertStringContainsString('Тестовий турнір', $display);
+                self::assertStringNotContainsString('issues', $display);
+                $report = (string) file_get_contents($directory . '/report.md');
+                self::assertStringContainsString('## Тестовий турнір', $report);
+                self::assertStringContainsString('2 tour(s), 2 question(s), 1 removed, 1 team(s) with full answers.', $report);
+                self::assertStringContainsString('| 1 | Мінус один | 1 |', $report);
+                self::assertStringContainsString('None.', $report);
+            },
+        ];
+        yield 'a score that differs from the results sheet blocks and goes to the report' => [
+            'files' => [
+                'tournaments.yaml' => self::STRUCTURED_YAML,
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => "team_no,team,city,tour,question,correct\n1,Мінус один,Київ,1,1,1\n1,Мінус один,Київ,2,2,1\n",
+                'results.csv' => "№,Команда,Місто,1 тур,2 тур,Сума\n1,Мінус один,Київ,1,1,2\n",
+            ],
+            'options' => ['--dry-run' => true, '--report' => 'REPORT'],
+            'expectedStatus' => Command::FAILURE,
+            'afterCallback' => static function (string $display, string $directory): void {
+                self::assertStringContainsString('Тестовий турнір: issues', $display);
+                self::assertStringContainsString('Мінус один: tour 2 has 0 point(s) in the answers, 1 in the results sheet.', $display);
+                $report = (string) file_get_contents($directory . '/report.md');
+                self::assertStringContainsString('### Issues (2)', $report);
+                self::assertStringContainsString('- Мінус один: 1 point(s) in the answers, 2 in the results sheet.', $report);
+            },
+        ];
+        yield 'a tournament without questions_per_tour is skipped with a note' => [
+            'files' => [
+                'tournaments.yaml' => self::TOURNAMENTS_YAML,
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::SUCCESS,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringContainsString('no "questions_per_tour" in tournaments.yaml', $display);
+                self::assertStringContainsString('skipped', $display);
+            },
+        ];
+        yield 'a missing results file is rejected' => [
+            'files' => [
+                'tournaments.yaml' => self::STRUCTURED_YAML,
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::FAILURE,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringContainsString('File not found', $display);
+                self::assertStringContainsString('results.csv', $display);
+            },
+        ];
+        yield 'questions_per_tour with a wrong value is rejected' => [
+            'files' => [
+                'tournaments.yaml' => str_replace('[1, 1]', '[1, 0]', self::STRUCTURED_YAML),
+                'squads.csv' => self::SQUADS_CSV,
+                'answers.csv' => self::answers(['Мінус один,Київ']),
+                'results.csv' => "№,Команда,Місто,1 тур,2 тур,Сума\n",
+            ],
+            'options' => ['--dry-run' => true],
+            'expectedStatus' => Command::FAILURE,
+            'afterCallback' => static function (string $display): void {
+                self::assertStringContainsString('questions_per_tour must be a list of positive integers', $display);
+            },
+        ];
         yield 'writing is refused without --dry-run' => [
             'files' => [],
             'options' => [],

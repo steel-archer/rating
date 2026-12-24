@@ -30,15 +30,19 @@
                         <td>{{ team.score is not null ? (team.maxScore ? team.score ~ '/' ~ team.maxScore : team.score) : '—' }}</td>
                         {% if showSquads %}
                         <td>
-                            <button type="button" class="btn-toggle-text" data-toggle-squad>{{ 'squad.show'|trans }}</button>
-                            <div class="squad-list" hidden>
-                                {% for player in team.players %}
-                                    <div class="{{ player.isBaseSquad ? 'player-base' : 'player-guest' }}">
-                                        {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser, turboFrame: true}, with_context: false) }}
-                                        {%- if player.isCaptain %} (к){% endif -%}
-                                    </div>
-                                {% endfor %}
-                            </div>
+                            {% if team.players is empty %}
+                                <span class="squad-unknown" title="{{ 'squad.unknown_hint'|trans }}">{{ 'squad.unknown'|trans }}</span>
+                            {% else %}
+                                <button type="button" class="btn-toggle-text" data-toggle-squad>{{ 'squad.show'|trans }}</button>
+                                <div class="squad-list" hidden>
+                                    {% for player in team.players %}
+                                        <div class="{{ player.isBaseSquad ? 'player-base' : 'player-guest' }}">
+                                            {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser, turboFrame: true}, with_context: false) }}
+                                            {%- if player.isCaptain %} (к){% endif -%}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
                         </td>
                         {% endif %}
                     </tr>

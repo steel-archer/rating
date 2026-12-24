@@ -59,6 +59,18 @@ class SessionShowControllerTest extends WebTestCase
             },
         ];
 
+        yield 'teams without a squad are marked as unknown' => [
+            'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_detailed']->getId() . '/sessions/' . $objects['session_detailed']->getId(),
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments_detailed_no_squads.yaml', 'Entity/users.yaml'],
+            'loginAs' => 'user_player',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(2, $crawler->filter('table tbody tr'));
+                static::assertCount(2, $crawler->filter('table tbody .squad-unknown'));
+                static::assertSelectorTextContains('.squad-unknown', 'Склад невідомий');
+                static::assertCount(0, $crawler->filter('[data-toggle-squad], .squad-list'));
+            },
+        ];
         yield 'anonymous sees a login hint instead of squads while details are hidden' => [
             'uri' => static fn(array $objects) => '/tournament/' . $objects['tournament_detailed']->getId() . '/sessions/' . $objects['session_detailed']->getId(),
             'fixtures' => ['Entity/base.yaml', 'Entity/tournaments_detailed.yaml', 'Entity/users.yaml'],

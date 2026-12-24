@@ -99,6 +99,17 @@ class TournamentsControllerTest extends WebTestCase
             },
         ];
 
+        yield 'a tournament without a squad is marked as unknown' => [
+            'method' => 'GET',
+            'uri' => static fn(array $objects) => '/team/' . $objects['team_alpha']->getId() . '/tournaments',
+            'fixtures' => ['Entity/base.yaml', 'Entity/disputes.yaml'],
+            'loginAs' => 'user_dispute_other',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table tbody tr'));
+                static::assertSelectorTextContains('table tbody .squad-unknown', 'Склад невідомий');
+            },
+        ];
         yield 'team with no tournament appearances returns empty table' => [
             'method' => 'GET',
             'uri' => static fn(array $objects) => '/team/' . $objects['team_gamma']->getId() . '/tournaments',
