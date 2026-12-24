@@ -263,7 +263,9 @@ final class ImportWriter
         if (($seasonStart !== null && $details->endedAt < $seasonStart) || ($seasonEnd !== null && $details->endedAt > $seasonEnd)) {
             throw new RuntimeException($details->name . ': the end date is outside the season ' . $season->getName() . '.');
         }
-        $now = new DateTimeImmutable();
+        // The claims are dated by the tournament, not by the day of the import.
+        $claimCreatedAt = $details->startedAt;
+        $claimResolvedAt = max($details->startedAt, $details->endedAt);
 
         $tournament = $this->em->getRepository(Tournament::class)->findOneBy([
             'name' => $details->name,
@@ -303,8 +305,8 @@ final class ImportWriter
             $claim = new TournamentModerationClaim();
             $claim->setTournament($tournament);
             $claim->setStatus(TournamentModerationStatus::Approved);
-            $claim->setCreatedAt($now);
-            $claim->setResolvedAt($now);
+            $claim->setCreatedAt($claimCreatedAt);
+            $claim->setResolvedAt($claimResolvedAt);
             $this->em->persist($claim);
             $this->count($this->created, 'moderation claims');
         }
@@ -331,8 +333,8 @@ final class ImportWriter
             $sessionClaim->setSession($session);
             $sessionClaim->setPlayer($owner);
             $sessionClaim->setStatus(SessionClaimStatus::Approved);
-            $sessionClaim->setCreatedAt($now);
-            $sessionClaim->setResolvedAt($now);
+            $sessionClaim->setCreatedAt($claimCreatedAt);
+            $sessionClaim->setResolvedAt($claimResolvedAt);
             $this->em->persist($sessionClaim);
             $this->count($this->created, 'session claims');
         }

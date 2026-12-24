@@ -174,6 +174,34 @@ final readonly class DistributedPlanBuilder
             }
         }
 
+        // A squad without a captain gets the captain of the latest tournament of the team (when he is in the squad).
+        $captainByTeam = [];
+        $captainStart = [];
+        foreach ($planned as $index => $teams) {
+            $start = $settings->tournaments[$index]->startedAt;
+            foreach ($teams as [$teamName, , , , , $captainKey]) {
+                if ($captainKey !== null && (!isset($captainStart[$teamName]) || $start > $captainStart[$teamName])) {
+                    $captainByTeam[$teamName] = $captainKey;
+                    $captainStart[$teamName] = $start;
+                }
+            }
+        }
+        foreach ($captainByTeam as $team => $key) {
+            if (isset($squads->teamsWithCaptain[$team]) || ($squadTeamByKey[$key] ?? null) !== $team) {
+                continue;
+            }
+            $replaced = false;
+            foreach ($newTeamPlayers as $position => $teamPlayer) {
+                if ($teamPlayer->teamName === $team && $teamPlayer->playerKey === $key) {
+                    $newTeamPlayers[$position] = new PlannedTeamPlayerDTO($team, $key, true, $teamPlayer->joinedAt);
+                    $replaced = true;
+                }
+            }
+            if (!$replaced) {
+                $newTeamPlayers[] = new PlannedTeamPlayerDTO($team, $key, true, min(array_values($played[$key][$team])));
+            }
+        }
+
         // Second pass: the tournaments with squads and legionaries.
         $plannedTournaments = [];
         $plannedTeams = [];

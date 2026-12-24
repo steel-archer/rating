@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\TestCase\Classic\Command;
 
+use App\Classic\Entity\SessionClaim;
 use App\Classic\Entity\Team;
 use App\Classic\Entity\TeamPlayer;
 use App\Classic\Entity\TeamPlayerTransfer;
@@ -577,6 +578,10 @@ class ImportCentralizedCommandTest extends KernelTestCase
         $session = $entityManager->getRepository(TournamentSession::class)->findOneBy(['tournament' => $tournaments[0]]);
         self::assertNotNull($session);
         self::assertSame(2, $session->getEstimatedTeams());
+        // The claims are dated by the tournament (the end is never before the start), not by the day of the import.
+        $claim = $entityManager->getRepository(SessionClaim::class)->findOneBy(['session' => $session]);
+        self::assertSame($tournaments[0]->getStartedAt()?->format('Y-m-d H:i'), $claim?->getCreatedAt()->format('Y-m-d H:i'));
+        self::assertGreaterThanOrEqual($claim->getCreatedAt(), $claim->getResolvedAt());
         self::assertTrue($session->isOnline());
         self::assertSame('Франко', $session->getHost()->getLastName());
         self::assertSame('Коцюбинський', $session->getRepresentative()->getLastName());

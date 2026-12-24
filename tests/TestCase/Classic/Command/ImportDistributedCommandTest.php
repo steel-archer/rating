@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\TestCase\Classic\Command;
 
+use App\Classic\Entity\SessionClaim;
 use App\Classic\Entity\Team;
 use App\Classic\Entity\TeamPlayer;
 use App\Classic\Entity\TeamPlayerTransfer;
@@ -133,6 +134,16 @@ class ImportDistributedCommandTest extends KernelTestCase
         sort($squad);
         self::assertSame(['Новак', 'Шевченко'], $squad);
         self::assertCount(2, $entityManager->getRepository(TeamPlayerTransfer::class)->findBy(['team' => $team]));
+        // The captain of the latest tournament is the captain of the new squad.
+        $captains = array_map(
+            static fn(TeamPlayer $teamPlayer): string => $teamPlayer->getPlayer()->getLastName(),
+            array_filter($entityManager->getRepository(TeamPlayer::class)->findBy(['team' => $team]), static fn(TeamPlayer $teamPlayer): bool => $teamPlayer->isCaptain()),
+        );
+        self::assertSame(['Шевченко'], array_values($captains));
+        // The claims are dated by the tournament, not by the day of the import.
+        $claim = $entityManager->getRepository(SessionClaim::class)->findOneBy(['session' => $session]);
+        self::assertSame($first->getStartedAt()?->format('Y-m-d'), $claim?->getCreatedAt()->format('Y-m-d'));
+        self::assertSame($first->getEndedAt()?->format('Y-m-d'), $claim->getResolvedAt()?->format('Y-m-d'));
         $flags = [];
         foreach ($entityManager->getRepository(TournamentSessionTeamPlayer::class)->findBy(['tournamentSessionTeam' => $sessionTeam]) as $member) {
             $flags[$member->getPlayer()->getLastName()] = [$member->isCaptain(), $member->isLegionary()];
@@ -231,6 +242,25 @@ class ImportDistributedCommandTest extends KernelTestCase
         self::assertSame(Command::FAILURE, $result->getStatusCode(), $result->getDisplay());
         self::assertStringContainsString('town-aliases.csv', (string) preg_replace('/\s+/', ' ', $result->getDisplay()));
         self::assertSame(0, $entityManager->getRepository(Tournament::class)->count([]));
+    }
+
+    /**
+     * @throws JsonException
+     */
+    public function testSummaryFileOutsideTheImportDirectoryIsRejected(): void
+    {
+        self::bootKernel();
+        self::loadFixtures(['Entity/base.yaml']);
+        $this->writeFiles();
+        file_put_contents(
+            $this->directory . '/tournaments.yaml',
+            str_replace('summary_file: sheet2.csv', 'summary_file: ../sheet2.csv', (string) file_get_contents($this->directory . '/tournaments.yaml')),
+        );
+
+        $result = $this->runImport(['--dry-run' => true]);
+
+        self::assertSame(Command::FAILURE, $result->getStatusCode(), $result->getDisplay());
+        self::assertStringContainsString('must be relative and stay inside the import directory', (string) preg_replace('/\s+/', ' ', $result->getDisplay()));
     }
 
     /**

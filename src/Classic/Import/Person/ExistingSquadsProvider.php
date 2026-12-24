@@ -23,6 +23,7 @@ final readonly class ExistingSquadsProvider
     public function load(string $seasonName): ExistingSquadsDTO
     {
         $squadTeamByPlayer = [];
+        $teamsWithCaptain = [];
         $teamPlayers = $this->em->createQueryBuilder()
             ->select('tp', 't', 'p')
             ->from(TeamPlayer::class, 'tp')
@@ -36,6 +37,9 @@ final readonly class ExistingSquadsProvider
         foreach ($teamPlayers as $teamPlayer) {
             /** @var TeamPlayer $teamPlayer */
             $squadTeamByPlayer[(int) $teamPlayer->getPlayer()->getId()] = $teamPlayer->getTeam()->getName();
+            if ($teamPlayer->isCaptain()) {
+                $teamsWithCaptain[$teamPlayer->getTeam()->getName()] = true;
+            }
         }
 
         $history = [];
@@ -64,6 +68,6 @@ final readonly class ExistingSquadsProvider
             $townByTeam[$team->getName()] ??= $team->getTown()->getName();
         }
 
-        return new ExistingSquadsDTO($squadTeamByPlayer, $history, $townByTeam);
+        return new ExistingSquadsDTO($squadTeamByPlayer, $history, $townByTeam, $teamsWithCaptain);
     }
 }

@@ -66,9 +66,21 @@ final readonly class DistributedSettingsReader
 
         return new DistributedSettingsDTO(
             $this->requireString($section, 'host', 'distributed'),
-            $this->requireString($section, 'summary_file', 'distributed'),
+            $this->requireRelativePath($this->requireString($section, 'summary_file', 'distributed')),
             $tournaments,
         );
+    }
+
+    /**
+     * @throws UnexpectedValueException
+     */
+    private function requireRelativePath(string $path): string
+    {
+        if (str_starts_with($path, '/') || in_array('..', explode('/', $path), true)) {
+            throw new UnexpectedValueException('File path must be relative and stay inside the import directory: ' . $path);
+        }
+
+        return $path;
     }
 
     /**
