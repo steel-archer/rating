@@ -12,6 +12,7 @@ use App\Common\Entity\User;
 use App\Common\Mapping\Mapper;
 use App\Classic\Repository\TournamentSessionTeamPlayerRepository;
 use App\Classic\Service\SessionSquadService;
+use App\Classic\Service\TeamManagementService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -35,6 +36,7 @@ class SquadEditController extends AbstractController
 
         return $this->render('my/session_claim_squad.html.twig', [
             'session' => $mapper->map($session, SquadSessionDTO::class),
+            'maxPlayers' => TeamManagementService::MAX_PLAYERS,
             'editSessionTeam' => $mapper->map($sessionTeam, SquadSessionTeamDTO::class),
             'editPlayers' => $mapper->mapMultiple($players, SquadPlayerEditDTO::class),
         ]);

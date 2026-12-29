@@ -100,7 +100,7 @@
             {% endif %}
 
             {% if team.isCaptain %}
-                <form id="add-player-form" class="tournament-form mt-24">
+                <form id="add-player-form" class="tournament-form mt-24" data-max-players="{{ maxPlayers }}">
                     <div class="form-group">
                         <label>{{ 'team_management.add_player'|trans }}</label>
                         <div class="suggest-wrapper" data-suggest-url="{{ path('api_players_suggest') }}">

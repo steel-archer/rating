@@ -56,6 +56,8 @@ class SquadControllerTest extends WebTestCase
             'afterCallback' => static function (): void {
                 // The unsaved squad lives in the script, so "Back" must not restore the page from the Turbo cache.
                 static::assertSelectorExists('meta[name="turbo-cache-control"][content="no-cache"]');
+                static::assertSelectorExists('#squad-form[data-max-players="9"]');
+                static::assertSelectorTextContains('#selected-players h3', '(0/9)');
             },
         ];
 

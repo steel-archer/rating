@@ -85,9 +85,7 @@ function initAddPlayer() {
         }
 
         // Client-side max players check
-        const currentCount = document.querySelectorAll('[data-player-id]').length;
-        const pendingCount = currentCount - pendingRemoves.length + pendingAdds.length + 1;
-        if (pendingCount > 8) {
+        if (isSquadFull()) {
             const status = /** @type {HTMLElement} */ (document.getElementById('squad-status'));
             showError(status, 'team_management.error.max_players');
             return;
@@ -107,6 +105,19 @@ function initAddPlayer() {
         playerNameInput.value = '';
         updateSaveSection();
     });
+}
+
+/**
+ * Counts the squad as it will be after saving.
+ *
+ * @returns {boolean}
+ */
+function isSquadFull() {
+    const form = /** @type {HTMLFormElement} */ (document.getElementById('add-player-form'));
+    const currentCount = document.querySelectorAll('[data-player-id]').length;
+
+    return currentCount - pendingRemoves.length + pendingAdds.length
+        >= parseInt(/** @type {string} */ (form.dataset.maxPlayers));
 }
 
 function initSaveSquad() {
@@ -336,9 +347,7 @@ document.addEventListener('click', (event) => {
             return;
         }
 
-        const currentCount = document.querySelectorAll('[data-player-id]').length;
-        const pendingCount = currentCount - pendingRemoves.length + pendingAdds.length + 1;
-        if (pendingCount > 8) {
+        if (isSquadFull()) {
             const status = /** @type {HTMLElement} */ (document.getElementById('squad-status'));
             showError(status, 'team_management.error.max_players');
             return;
