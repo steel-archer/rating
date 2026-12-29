@@ -6,7 +6,7 @@
     editable – true: the proposed values are inputs (claim about an existing player);
                false: they mirror the inputs of the claim card (a look-alike to link a new claim to)
 #}
-<table class="claim-diff" data-claim-diff aria-label="{{ 'moderator.player_claim_diff'|trans }}">
+<table class="claim-diff" data-claim-diff data-player-version="{{ target.version }}" aria-label="{{ 'moderator.player_claim_diff'|trans }}">
     <thead>
         <tr>
             <th>{{ 'moderator.player_claim_diff_field'|trans }}</th>
@@ -18,8 +18,8 @@
     <tbody>
         <tr data-diff-row="lastName" data-current="{{ target.lastName }}">
             <td>{{ 'player.last_name'|trans }}</td>
-            <td>{{ target.lastName }}</td>
-            <td>
+            <td data-label="{{ 'moderator.player_claim_diff_current'|trans }}">{{ target.lastName }}</td>
+            <td data-label="{{ (editable ? 'moderator.player_claim_diff_proposed' : 'moderator.player_claim_diff_result')|trans }}">
                 {% if editable %}
                     <input type="text"
                            data-claim-last-name
@@ -32,12 +32,12 @@
                     <span data-mirror="lastName">{{ claim.lastName }}</span>
                 {% endif %}
             </td>
-            <td>{{ include('moderator/_player_claim_apply.html.twig', {field: 'lastName', changed: 'lastName' in claim.changedFields and editable}, with_context: false) }}</td>
+            <td data-label="{{ 'moderator.player_claim_diff_apply'|trans }}">{{ include('moderator/_player_claim_apply.html.twig', {field: 'lastName', changed: 'lastName' in claim.changedFields and editable}, with_context: false) }}</td>
         </tr>
         <tr data-diff-row="firstName" data-current="{{ target.firstName }}">
             <td>{{ 'player.first_name'|trans }}</td>
-            <td>{{ target.firstName }}</td>
-            <td>
+            <td data-label="{{ 'moderator.player_claim_diff_current'|trans }}">{{ target.firstName }}</td>
+            <td data-label="{{ (editable ? 'moderator.player_claim_diff_proposed' : 'moderator.player_claim_diff_result')|trans }}">
                 {% if editable %}
                     <input type="text"
                            data-claim-first-name
@@ -50,12 +50,12 @@
                     <span data-mirror="firstName">{{ claim.firstName ?? '' }}</span>
                 {% endif %}
             </td>
-            <td>{{ include('moderator/_player_claim_apply.html.twig', {field: 'firstName', changed: 'firstName' in claim.changedFields and editable}, with_context: false) }}</td>
+            <td data-label="{{ 'moderator.player_claim_diff_apply'|trans }}">{{ include('moderator/_player_claim_apply.html.twig', {field: 'firstName', changed: 'firstName' in claim.changedFields and editable}, with_context: false) }}</td>
         </tr>
         <tr data-diff-row="patronymic" data-current="{{ target.patronymic ?? '' }}">
             <td>{{ 'player.patronymic'|trans }}</td>
-            <td>{{ target.patronymic ?? '' }}</td>
-            <td>
+            <td data-label="{{ 'moderator.player_claim_diff_current'|trans }}">{{ target.patronymic ?? '' }}</td>
+            <td data-label="{{ (editable ? 'moderator.player_claim_diff_proposed' : 'moderator.player_claim_diff_result')|trans }}">
                 {% if editable %}
                     <input type="text"
                            data-claim-patronymic
@@ -68,12 +68,12 @@
                     <span data-mirror="patronymic">{{ claim.patronymic ?? '' }}</span>
                 {% endif %}
             </td>
-            <td>{{ include('moderator/_player_claim_apply.html.twig', {field: 'patronymic', changed: 'patronymic' in claim.changedFields and editable}, with_context: false) }}</td>
+            <td data-label="{{ 'moderator.player_claim_diff_apply'|trans }}">{{ include('moderator/_player_claim_apply.html.twig', {field: 'patronymic', changed: 'patronymic' in claim.changedFields and editable}, with_context: false) }}</td>
         </tr>
         <tr data-diff-row="country" data-current-id="{{ target.countryId ?? '' }}">
             <td>{{ 'common.country'|trans }}</td>
-            <td>{{ target.countryName ?? '' }}</td>
-            <td>
+            <td data-label="{{ 'moderator.player_claim_diff_current'|trans }}">{{ target.countryName ?? '' }}</td>
+            <td data-label="{{ (editable ? 'moderator.player_claim_diff_proposed' : 'moderator.player_claim_diff_result')|trans }}">
                 {% if editable %}
                     {{ include('moderator/_player_claim_country_input.html.twig', {claim: claim}, with_context: false) }}
                 {% else %}
@@ -84,15 +84,15 @@
         </tr>
         <tr data-diff-row="town" data-current="{{ target.townName ?? '' }}" data-current-id="{{ target.townId ?? '' }}" data-current-country-id="{{ target.countryId ?? '' }}">
             <td>{{ 'common.town'|trans }}</td>
-            <td>{{ target.townName ?? '' }}</td>
-            <td>
+            <td data-label="{{ 'moderator.player_claim_diff_current'|trans }}">{{ target.townName ?? '' }}</td>
+            <td data-label="{{ (editable ? 'moderator.player_claim_diff_proposed' : 'moderator.player_claim_diff_result')|trans }}">
                 {% if editable %}
                     {{ include('moderator/_player_claim_town_input.html.twig', {claim: claim}, with_context: false) }}
                 {% else %}
                     <span data-mirror="town">{{ claim.townName ?? '' }}</span>
                 {% endif %}
             </td>
-            <td>{{ include('moderator/_player_claim_apply.html.twig', {field: 'town', changed: 'town' in claim.changedFields and editable}, with_context: false) }}</td>
+            <td data-label="{{ 'moderator.player_claim_diff_apply'|trans }}">{{ include('moderator/_player_claim_apply.html.twig', {field: 'town', changed: 'town' in claim.changedFields and editable}, with_context: false) }}</td>
         </tr>
     </tbody>
 </table>

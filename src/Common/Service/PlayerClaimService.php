@@ -78,6 +78,7 @@ class PlayerClaimService
             $player = $this->createPlayer($claim);
             $changes = [];
         } else {
+            $this->assertPlayerNotChanged($player, $dto);
             $changes = $this->applyClaimToPlayer($claim, $player, $dto);
             $claim->setPlayer($player);
             $this->discardUnusedNewTown($claim, $player);
@@ -284,6 +285,19 @@ class PlayerClaimService
         }
 
         $claim->setTown($this->resolveTown($townName, $claim));
+    }
+
+    /**
+     * The moderator decided looking at the player's data of some moment. If the player has been changed
+     * since (for example by another approved claim), applying the claim would overwrite unseen values.
+     *
+     * @throws PlayerClaimException
+     */
+    private function assertPlayerNotChanged(Player $player, PlayerClaimApproveRequestDTO $dto): void
+    {
+        if ($dto->playerVersion !== null && $dto->playerVersion !== $player->getUpdatedAt()->getTimestamp()) {
+            throw new PlayerClaimException('player_claim.player_changed');
+        }
     }
 
     /**

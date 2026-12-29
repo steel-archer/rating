@@ -20,6 +20,8 @@ final readonly class PlayerSnapshotDTO
         public ?int $countryId,
         public ?string $countryName,
         public bool $hasUser,
+        /** Unix time of the last change of the player: a moderator's decision is valid only for this version. */
+        public int $version,
     ) {
     }
 }

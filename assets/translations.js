@@ -242,6 +242,7 @@ export default {
     "player_claim.form_title": "Ваші дані",
     "player_claim.manual_search": "Не бачите себе? Шукати вручну",
     "player_claim.pick": "Це я",
+    "player_claim.player_changed": "Дані гравця змінилися після відкриття сторінки. Оновіть сторінку й перевірте зміни ще раз",
     "player_claim.selected": "Ви привʼязуєтеся до гравця:",
     "player_claim.selected_hint": "Якщо дані гравця неточні, виправте їх у формі нижче. Зміни перевірить модератор.",
     "player_claim.similar_hint": "Якщо серед них ви, натисніть «Це я»: заявка буде про цього гравця, а не про нового.",

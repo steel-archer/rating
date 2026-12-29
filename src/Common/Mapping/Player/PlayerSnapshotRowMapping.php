@@ -31,6 +31,7 @@ final class PlayerSnapshotRowMapping implements MappingInterface
             countryId: $source['countryId'],
             countryName: $source['countryName'],
             hasUser: false,
+            version: $source['updatedAt']->getTimestamp(),
         );
     }
 }

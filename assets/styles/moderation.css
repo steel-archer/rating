@@ -287,8 +287,74 @@
         padding: 16px;
     }
 
-    .claim-diff th:nth-child(2),
-    .claim-diff td:nth-child(2) {
+    .claim-diff thead {
         display: none;
+    }
+
+    .claim-diff,
+    .claim-diff tbody,
+    .claim-diff tr,
+    .claim-diff td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .claim-diff tr {
+        padding: 8px 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .claim-diff td {
+        padding: 2px 0;
+        border: none;
+    }
+
+    .claim-diff td:first-child {
+        font-weight: 500;
+    }
+
+    .claim-diff td:empty {
+        display: none;
+    }
+
+    .claim-diff td:nth-child(2)::before,
+    .claim-diff td:nth-child(3)::before {
+        content: attr(data-label) ": ";
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+    }
+
+    .claim-diff td:nth-child(3) .search-input,
+    .claim-diff td:nth-child(3) .suggest-wrapper {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .claim-diff td:nth-child(4) {
+        display: flex;
+        align-items: center;
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+    .claim-diff td:has(> [data-mirror]:empty) {
+        display: none;
+    }
+
+    .claim-diff td:nth-child(4)[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+    }
+
+    .claim-diff-changed {
+        background: rgb(230 167 0 / 8%);
+    }
+
+    .claim-diff-changed td:nth-child(3) {
+        background: none;
     }
 }

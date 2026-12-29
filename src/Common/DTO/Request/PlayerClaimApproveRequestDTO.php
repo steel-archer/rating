@@ -53,6 +53,12 @@ final readonly class PlayerClaimApproveRequestDTO
          */
         #[Assert\All([new Assert\Choice(callback: [PlayerClaimField::class, 'values'])])]
         public ?array $applyFields = null,
+        /**
+         * Version of the player (`PlayerSnapshotDTO::$version`) the moderator looked at. When the player
+         * has changed since, the decision is refused, because the shown differences are out of date.
+         */
+        #[Assert\Positive]
+        public ?int $playerVersion = null,
     ) {
         $this->patronymic = NameNormalizer::normalizeApostrophes($patronymic);
         $this->lastName = NameNormalizer::normalizeApostrophes($lastName);

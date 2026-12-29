@@ -33,7 +33,7 @@
         <h2>{{ 'player_claim.form_title'|trans }}</h2>
         <p class="claim-form-intro">{{ 'player_claim.form_description'|trans }}</p>
 
-        <div id="player-claim-selected" class="claim-selected" hidden>
+        <div id="player-claim-selected" class="claim-selected" aria-live="polite" hidden>
             <div class="claim-selected-row">
                 <span>{{ 'player_claim.selected'|trans }} <strong data-selected-name></strong></span>
                 <button type="button" class="btn-link" data-player-claim-unpick>{{ 'player_claim.unpick'|trans }}</button>
@@ -73,10 +73,10 @@
                     <small class="hint" data-was="town" hidden></small>
                 </div>
             </div>
-            <div id="player-claim-status" class="form-error" hidden></div>
+            <div id="player-claim-status" class="form-error" role="alert" hidden></div>
         </form>
 
-        <turbo-frame id="claim-similar"></turbo-frame>
+        <turbo-frame id="claim-similar" aria-live="polite"></turbo-frame>
 
         <details class="claim-manual-search">
             <summary>{{ 'player_claim.manual_search'|trans }}</summary>

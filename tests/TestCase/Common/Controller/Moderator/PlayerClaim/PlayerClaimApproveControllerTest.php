@@ -842,6 +842,61 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             },
         ];
 
+        yield 'decision made on the current version of the player is applied' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_all',
+                static fn(array $objects): array => [
+                    'playerVersion' => $objects['player_proposal_all']->getUpdatedAt()->getTimestamp(),
+                ],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                static::assertSame('Адамс', $playerOf('player_proposal_all', $objects)->getLastName());
+            },
+        ];
+
+        yield 'decision made on an outdated version of the player is refused' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_all',
+                static fn(array $objects): array => [
+                    'playerVersion' => $objects['player_proposal_all']->getUpdatedAt()->getTimestamp() - 60,
+                ],
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_proposal_all']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
+                static::assertSame('Адамус', $playerOf('player_proposal_all', $objects)->getLastName());
+            },
+        ];
+
+        yield 'linking a new claim on an outdated version of the player is refused' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml', 'Entity/player_claims_duplicate.yaml'],
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_duplicate']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode([
+                    'playerId' => $objects['player_duplicate_free']->getId(),
+                    'playerVersion' => $objects['player_duplicate_free']->getUpdatedAt()->getTimestamp() - 60,
+                ], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_duplicate']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
+            },
+        ];
+
         yield 'unknown field in applyFields returns 422' => [
             'fixtures' => $proposalFixtures,
             'loginAs' => 'user_admin',

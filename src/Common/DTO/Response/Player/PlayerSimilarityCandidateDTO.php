@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Common\DTO\Response\Player;
 
+use DateTimeImmutable;
+
 /**
  * A player picked from the database as a possible match before names are compared precisely.
  */
@@ -21,6 +23,7 @@ final readonly class PlayerSimilarityCandidateDTO
         public ?int $countryId,
         public ?string $countryName,
         ?int $userId,
+        public DateTimeImmutable $updatedAt,
     ) {
         $this->hasUser = $userId !== null;
     }

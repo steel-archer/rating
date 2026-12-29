@@ -43,6 +43,8 @@ function initPlayerClaimActions() {
             // The values are applied to an existing player: only the ticked ones, possibly none of them.
             // A claim that creates a new player has no table of changes and sends no selection.
             const scope = approveBtn.closest('[data-claim-link-panel]') ?? card?.querySelector('[data-claim-diff]');
+            const diff = scope?.matches('[data-claim-diff]') ? scope : scope?.querySelector('[data-claim-diff]');
+            const playerVersion = parseInt(/** @type {HTMLElement|null} */ (diff)?.dataset.playerVersion || '') || null;
             const applyFields = scope
                 ? Array.from(scope.querySelectorAll('[data-claim-apply]'))
                     .filter((checkbox) => /** @type {HTMLInputElement} */ (checkbox).checked)
@@ -53,7 +55,7 @@ function initPlayerClaimActions() {
                 `/moderator/player-claims/${id}/approve`,
                 /** @type {HTMLButtonElement} */ (approveBtn),
                 {
-                    data: { townName, patronymic, playerId, lastName, firstName, countryId, applyFields },
+                    data: { townName, patronymic, playerId, lastName, firstName, countryId, applyFields, playerVersion },
                     onSuccess: () => removeClaimRow(approveBtn),
                 },
             );

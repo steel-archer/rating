@@ -130,6 +130,7 @@ class PlayerRepository extends ServiceEntityRepository
                 'town.name AS townName',
                 'country.id AS countryId',
                 'country.name AS countryName',
+                'p.updatedAt',
             )
             ->leftJoin(User::class, 'u', 'WITH', 'u.player = p')
             ->andWhere('u.id IS NULL')
@@ -171,7 +172,7 @@ class PlayerRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('p')
             ->select(sprintf(
-                'NEW %s(p.id, p.lastName, p.firstName, p.patronymic, town.id, town.name, country.id, country.name, u.id)',
+                'NEW %s(p.id, p.lastName, p.firstName, p.patronymic, town.id, town.name, country.id, country.name, u.id, p.updatedAt)',
                 PlayerSimilarityCandidateDTO::class,
             ))
             ->leftJoin('p.town', 'town')

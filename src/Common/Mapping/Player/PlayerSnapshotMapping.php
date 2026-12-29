@@ -31,6 +31,7 @@ final class PlayerSnapshotMapping implements MappingInterface
             countryId: $town?->getCountry()->getId(),
             countryName: $town?->getCountry()->getName(),
             hasUser: $source->hasUser(),
+            version: $source->getUpdatedAt()->getTimestamp(),
         );
     }
 }

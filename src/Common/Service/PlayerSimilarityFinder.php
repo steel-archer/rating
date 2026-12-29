@@ -133,6 +133,7 @@ class PlayerSimilarityFinder
                     countryId: $item[1]->countryId,
                     countryName: $item[1]->countryName,
                     hasUser: $item[1]->hasUser,
+                    version: $item[1]->updatedAt->getTimestamp(),
                 ),
                 array_slice($scored, 0, $limit),
             );

@@ -65,7 +65,7 @@ class SimilarControllerTest extends WebTestCase
             'loginAs' => 'user_regular',
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
-                static::assertCount(1, $crawler->filter('turbo-frame#claim-similar'));
+                static::assertCount(1, $crawler->filter('turbo-frame#claim-similar[aria-live="polite"]'));
 
                 // «Адамс Тетяна» is an exact match but already has an account, so it cannot be claimed.
                 $buttons = $crawler->filter('button[data-player-claim-pick]');

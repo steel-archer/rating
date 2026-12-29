@@ -82,6 +82,11 @@ class PlayerClaimListControllerTest extends WebTestCase
 
                 $diff = $card->filter('[data-claim-diff]');
                 static::assertCount(1, $diff);
+                // The moderator's decision is bound to the version of the player shown here.
+                static::assertSame(
+                    (string) $objects['player_proposal_all']->getUpdatedAt()->getTimestamp(),
+                    $diff->attr('data-player-version'),
+                );
 
                 // The stored value is shown next to the editable proposal.
                 $lastName = $diff->filter('tr[data-diff-row="lastName"]');
@@ -229,6 +234,11 @@ class PlayerClaimListControllerTest extends WebTestCase
                 $linkButtons = $row->filter('button[data-player-id]');
                 static::assertCount(1, $linkButtons);
                 static::assertSame((string) $objects['player_sim_free']->getId(), $linkButtons->attr('data-player-id'));
+                // The table of changes for linking carries the version of the player it compares with.
+                static::assertSame(
+                    (string) $objects['player_sim_free']->getUpdatedAt()->getTimestamp(),
+                    $row->filter('.claim-link-panel [data-claim-diff]')->attr('data-player-version'),
+                );
             },
         ];
 

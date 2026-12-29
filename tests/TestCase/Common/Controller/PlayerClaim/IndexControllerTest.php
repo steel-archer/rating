@@ -84,7 +84,8 @@ class IndexControllerTest extends WebTestCase
                     static::assertSelectorExists(sprintf('form#player-claim-form [name="%s"]', $name));
                 }
                 static::assertInputValueSame('playerId', '');
-                static::assertSelectorExists('turbo-frame#claim-similar');
+                static::assertSelectorExists('turbo-frame#claim-similar[aria-live="polite"]');
+                static::assertSelectorExists('#player-claim-status[role="alert"]');
                 // The manual search stays available, collapsed, for a person who is not found by the typed name.
                 static::assertSelectorExists('details.claim-manual-search turbo-frame#claim-search');
                 static::assertSelectorNotExists('details.claim-manual-search[open]');
