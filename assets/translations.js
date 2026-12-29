@@ -330,6 +330,7 @@ export default {
     "squad.entry_title": "Внесення складів",
     "squad.error.country_required": "Вкажіть країну гравця",
     "squad.error.duplicate_players": "Гравець не може бути у складі двічі",
+    "squad.error.has_appeal": "Склад не можна видалити: на відповідь цієї команди подано апеляцію",
     "squad.error.max_players": "Максимум 9 гравців у складі",
     "squad.error.min_players": "Мінімум 1 гравець у складі",
     "squad.error.player_already_played": "Гравець «%name%» вже грав у цьому турнірі",

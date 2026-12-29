@@ -1,0 +1,6 @@
+App\Classic\Entity\Appeal:
+    appeal_squad:
+        tournamentSessionTeamAnswer: '@answer_existing_1'
+        type: '<(App\Classic\Enum\AppealType::Remove)>'
+        text: 'Запитання некоректне'
+        status: '<(App\Classic\Enum\AppealStatus::Rejected)>'

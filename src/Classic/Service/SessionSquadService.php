@@ -16,6 +16,7 @@ use App\Classic\Enum\SessionClaimStatus;
 use App\Common\Mapping\Mapper;
 use App\Common\Repository\PlayerRepository;
 use App\Common\Service\PlayerFactory;
+use App\Classic\Repository\AppealRepository;
 use App\Classic\Repository\SessionClaimRepository;
 use App\Classic\Repository\TeamPlayerRepository;
 use App\Classic\Repository\TeamPlayerTransferRepository;
@@ -47,6 +48,7 @@ class SessionSquadService
         private TournamentSessionTeamRepository $sessionTeamRepository,
         private TournamentSessionTeamPlayerRepository $sessionTeamPlayerRepository,
         private TournamentSessionTeamAnswerRepository $sessionTeamAnswerRepository,
+        private AppealRepository $appealRepository,
         private SessionClaimRepository $claimRepository,
         private TournamentSessionHostHistoryRepository $hostHistoryRepository,
         private TournamentDocumentDownloadRepository $documentDownloadRepository,
@@ -450,6 +452,10 @@ class SessionSquadService
     {
         $session = $sessionTeam->getTournamentSession();
         $this->ensureCanManageSquad($session, $representative);
+
+        if ($this->appealRepository->findBySessionTeamIds([$sessionTeam->getId()]) !== []) {
+            throw new LogicException('squad.error.has_appeal');
+        }
 
         $this->sessionTeamAnswerRepository->deleteBySessionTeamIds([$sessionTeam->getId()]);
 
