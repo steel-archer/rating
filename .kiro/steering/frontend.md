@@ -18,7 +18,7 @@ fileMatchPattern: 'assets/**|templates/**|*.css|*.twig|eslint.config.js|.styleli
 
 - **Кожен файл починається з `// @ts-check`** — увімкнений TypeScript-аналіз у JS. Типізуй через JSDoc (`@param`, `@returns`, `@template`) і уточнюй типи DOM через `/** @type {HTMLButtonElement} */ (...)`.
 - **ESM-модулі** (`type: module`): іменовані `export function`, імпорти зверху.
-- Патерн доменного модуля: `document.addEventListener('DOMContentLoaded', ...)`, дістати елементи за id, **рано вийти якщо їх немає** (`if (!toggle || !form) { return; }`), навісити обробники.
+- Патерн доменного модуля: `document.addEventListener('turbo:load', ...)` (не `DOMContentLoaded`: Turbo не перезавантажує сторінку при переході за посиланням), дістати елементи за id, **рано вийти якщо їх немає** (`if (!toggle || !form) { return; }`), навісити обробники.
 - **Запити до бекенду — через `apiPost(url, data)`** з `api.js` (сам ставить `Content-Type: application/json`, `X-Requested-With: XMLHttpRequest`, повертає `{ok, body}`). Не дублюй `fetch` вручну.
 - **Помилки — через `showError(statusEl, body.error)`**: бекенд повертає `{error: 'translation.key'}`, а `transError` перекладає ключ (або показує backend-текст, якщо це не схоже на ключ). Fallback — `showError(status, null)` у `.catch`.
 - **Trim** користувацький ввід перед відправкою (`comment.value.trim()`), блокуй кнопку на час запиту.

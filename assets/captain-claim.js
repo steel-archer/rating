@@ -2,7 +2,7 @@
 import { trans } from './trans.js';
 import { apiPost, showError } from './api.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('turbo:load', () => {
     const toggle = document.getElementById('captain-claim-toggle');
     const form = document.getElementById('captain-claim-form');
     const comment = /** @type {HTMLTextAreaElement} */ (document.getElementById('captain-claim-comment'));
