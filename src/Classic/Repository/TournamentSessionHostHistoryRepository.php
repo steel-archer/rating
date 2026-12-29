@@ -89,8 +89,8 @@ class TournamentSessionHostHistoryRepository extends ServiceEntityRepository
 
     /**
      * Returns, for the given players, the venue names of the tournament sessions
-     * where each player has ever been recorded as a host. Used to block entering
-     * a former host as a squad player in the same tournament.
+     * where each player has ever been recorded as a host. Used to name the venues
+     * when a host who downloaded the package is refused as a squad player.
      *
      * @param list<int> $playerIds
      * @return array<int, list<string>> Keyed by player id, venue names deduplicated.

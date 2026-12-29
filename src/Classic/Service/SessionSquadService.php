@@ -280,17 +280,19 @@ class SessionSquadService
         }
 
         /*
-         * Players who have ever hosted a session of this tournament AND downloaded
-         * its package must not be entered as squad players (they could have seen
-         * the questions in advance). Both facts are resolved in two batch queries.
+         * Players who downloaded the package of this tournament must not be entered
+         * as squad players (they could have seen the questions in advance). Only
+         * hosts of approved sessions can download it, so the download log alone
+         * decides. The host history only names the venues in the message: it is
+         * deleted together with the claim, while the log stays.
          */
-        $formerHostVenues = $this->hostHistoryRepository->findHostedVenueNamesByTournament(
-            $tournament,
-            array_values($existingIds),
-        );
         $downloadedPlayerIds = $this->documentDownloadRepository->findPlayerIdsWhoDownloadedForTournament(
             $tournament,
             array_values($existingIds),
+        );
+        $hostedVenues = $this->hostHistoryRepository->findHostedVenueNamesByTournament(
+            $tournament,
+            $downloadedPlayerIds,
         );
 
         $players = [];
@@ -311,15 +313,14 @@ class SessionSquadService
                     );
                 }
 
-                if (
-                    isset($formerHostVenues[$playerId])
-                    && in_array($playerId, $downloadedPlayerIds, true)
-                ) {
+                if (in_array($playerId, $downloadedPlayerIds, true)) {
                     throw new LogicException(
-                        'squad.error.player_was_host_downloaded:'
-                        . $player->getFullName()
-                        . "\x1F"
-                        . implode(', ', $formerHostVenues[$playerId]),
+                        isset($hostedVenues[$playerId])
+                            ? 'squad.error.player_was_host_downloaded:'
+                                . $player->getFullName()
+                                . "\x1F"
+                                . implode(', ', $hostedVenues[$playerId])
+                            : 'squad.error.player_downloaded_package:' . $player->getFullName(),
                     );
                 }
 

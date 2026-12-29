@@ -289,7 +289,7 @@ class SessionClaimService
 
         /*
          * From this moment the host can download the question package, so record
-         * them in the host history (the audit trail used to block former hosts).
+         * them in the host history (shown in the list of sessions).
          */
         $this->recordHost($session, $session->getHost());
 

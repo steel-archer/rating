@@ -8,6 +8,7 @@ use App\Classic\Entity\Team;
 use App\Classic\Entity\TournamentSession;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamPlayer;
+use App\Classic\Service\SessionClaimService;
 use App\Classic\Service\SessionResultService;
 use App\Common\Entity\Player;
 use App\Tests\FixturesTrait;
@@ -305,6 +306,39 @@ class SquadSaveControllerTest extends WebTestCase
                 // The error carries the player name and the venue where they hosted.
                 static::assertStringContainsString('Коцюбинський', $data['error']);
                 static::assertStringContainsString('Квіз-бар Київ', $data['error']);
+            },
+        ];
+
+        yield 'error: former host who downloaded the package cannot be a player after the claim is deleted' => [
+            'fixtures' => [...self::FIXTURES, 'Entity/squad_former_host.yaml'],
+            'loginAs' => 'user_squad_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_squad_approved']->getId() . '/squad',
+            'payload' => static fn(array $objects) => [
+                'teamName' => 'Команда Франка',
+                'townId' => $objects['town_kyiv']->getId(),
+                'players' => [
+                    ['id' => $objects['player_franko']->getId()],
+                ],
+                'captainIndex' => 0,
+            ],
+            'expectedStatus' => 422,
+            'afterCallback' => static function ($client) {
+                $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertSame('squad.error.player_downloaded_package:Франко Іван Якович', $data['error']);
+
+                $doctrine = static::getContainer()->get('doctrine');
+                static::assertSame(1, $doctrine->getRepository(TournamentSession::class)->count([]));
+                static::assertNull($doctrine->getRepository(Team::class)->findOneBy(['name' => 'Команда Франка']));
+            },
+            'beforeRequest' => static function (array $objects) {
+                // Start from a clean entity manager, as the request that deletes the claim would.
+                $em = static::getContainer()->get('doctrine')->getManager();
+                $em->clear();
+
+                static::getContainer()->get(SessionClaimService::class)->delete(
+                    $em->find(TournamentSession::class, $objects['session_squad_future']->getId()),
+                    $em->find(Player::class, $objects['player_franko']->getId()),
+                );
             },
         ];
 

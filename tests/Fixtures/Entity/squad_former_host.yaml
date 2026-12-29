@@ -1,0 +1,5 @@
+# player_franko hosted session_squad_future and downloaded the package.
+App\Classic\Entity\TournamentDocumentDownload:
+    download_squad_franko:
+        document: '@document_squad'
+        player: '@player_franko'
