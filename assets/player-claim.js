@@ -32,8 +32,11 @@ function initPlayerClaimActions() {
                 const field = card ? /** @type {HTMLInputElement|null} */ (card.querySelector(selector)) : null;
                 return field ? field.value.trim() || null : null;
             };
-            const townName = fieldValue('[data-claim-town]');
-            const patronymic = fieldValue('[data-claim-patronymic]');
+            // An empty patronymic or town in the table of changes removes it, so the empty string is sent, not null.
+            const townInput = /** @type {HTMLInputElement|null} */ (card?.querySelector('[data-claim-town]'));
+            const townName = townInput ? townInput.value.trim() : null;
+            const patronymicInput = /** @type {HTMLInputElement|null} */ (card?.querySelector('[data-claim-patronymic]'));
+            const patronymic = patronymicInput ? patronymicInput.value.trim() : null;
             const lastName = fieldValue('[data-claim-last-name]');
             const firstName = fieldValue('[data-claim-first-name]');
             const countryId = parseInt(fieldValue('[data-claim-country]') || '') || null;
@@ -153,7 +156,10 @@ function refreshClaimDiffs(card) {
         }
 
         const current = element.dataset.current || '';
-        let changed = proposed[field] !== '' && proposed[field] !== current;
+        // Where the proposal is the person's own data, an empty patronymic or town means "has none" and is a change.
+        const clearsEmpty = (field === 'patronymic' || field === 'town')
+            && /** @type {HTMLElement|null} */ (row.closest('[data-claim-diff]'))?.dataset.clearsEmpty === 'true';
+        let changed = (proposed[field] !== '' || clearsEmpty) && proposed[field] !== current;
         if (field === 'town') {
             // The country is stored only through the town, so a new country is a change of the town row too.
             changed = changed || (countryId !== '' && countryId !== (element.dataset.currentCountryId || ''));

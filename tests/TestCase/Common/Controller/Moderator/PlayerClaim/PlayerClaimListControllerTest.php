@@ -109,6 +109,49 @@ class PlayerClaimListControllerTest extends WebTestCase
             },
         ];
 
+        yield 'claim without a patronymic offers to remove the stored one' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/countries_baltic.yaml',
+                'Entity/tournaments.yaml',
+                'Entity/users.yaml',
+                'Entity/player_claims_proposal.yaml',
+            ],
+            'loginAs' => 'user_admin',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $card = $crawler->filter(sprintf('[data-claim-card="%d"]', $objects['player_claim_proposal_clear']->getId()));
+                $diff = $card->filter('[data-claim-diff]');
+                static::assertSame('true', $diff->attr('data-clears-empty'));
+
+                $row = $diff->filter('tr[data-diff-row="patronymic"]');
+                static::assertSame('Побатькович', $row->attr('data-current'));
+                // The input is empty, not filled with the stored value, and the removal can be accepted.
+                static::assertSame('', $row->filter('input[data-claim-patronymic]')->attr('value'));
+                static::assertNotNull($row->filter('input[data-claim-apply]')->attr('checked'));
+            },
+        ];
+
+        yield 'claim without a town offers to remove the stored one' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/countries_baltic.yaml',
+                'Entity/tournaments.yaml',
+                'Entity/users.yaml',
+                'Entity/player_claims_proposal.yaml',
+            ],
+            'loginAs' => 'user_admin',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $card = $crawler->filter(sprintf('[data-claim-card="%d"]', $objects['player_claim_proposal_no_town']->getId()));
+                $row = $card->filter('tr[data-diff-row="town"]');
+                static::assertSame('Київ', $row->attr('data-current'));
+                // The input is empty, not filled with the stored town, and the removal can be accepted.
+                static::assertSame('', $row->filter('input[data-claim-town]')->attr('value'));
+                static::assertNotNull($row->filter('input[data-claim-apply]')->attr('checked'));
+            },
+        ];
+
         yield 'claim about a player who already has an account can only be rejected' => [
             'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml', 'Entity/player_claims_conflict.yaml'],
             'loginAs' => 'user_admin',

@@ -141,7 +141,7 @@ class PlayerClaimService
         $claim->setUser($user);
         $claim->setLastName($dto->lastName);
         $claim->setFirstName($dto->firstName);
-        $claim->setPatronymic($dto->patronymic);
+        $claim->setPatronymic($dto->patronymic !== '' ? $dto->patronymic : null);
 
         $player = null;
 
@@ -246,7 +246,8 @@ class PlayerClaimService
 
     /**
      * Applies the values the moderator corrected in the claim row (names, patronymic,
-     * country, town). Empty values keep what the user submitted.
+     * country, town). Empty values keep what the user submitted, except the patronymic:
+     * an empty string removes it, so a claim can say that the person has none.
      *
      * @param PlayerClaim $claim
      * @param PlayerClaimApproveRequestDTO $dto
@@ -262,8 +263,8 @@ class PlayerClaimService
             $claim->setFirstName($dto->firstName);
         }
 
-        if ($dto->patronymic !== null && $dto->patronymic !== '') {
-            $claim->setPatronymic($dto->patronymic);
+        if ($dto->patronymic !== null) {
+            $claim->setPatronymic($dto->patronymic !== '' ? $dto->patronymic : null);
         }
 
         if ($dto->countryId !== null) {
@@ -278,13 +279,20 @@ class PlayerClaimService
             $claim->setCountry($country);
         }
 
-        $townName = $dto->townName ?? $claim->getTown()?->getName() ?? $claim->getTownName();
+        // An empty town (not null) removes the town of the claim: the claim can say that the person has none.
+        $townName = $dto->townName === ''
+            ? null
+            : ($dto->townName ?? $claim->getTown()?->getName() ?? $claim->getTownName());
 
         if ($townName !== null && $townName !== '' && $this->resolveCountry($claim) === null) {
             throw new PlayerClaimException('player_claim.country_required');
         }
 
         $claim->setTown($this->resolveTown($townName, $claim));
+
+        if ($dto->townName === '') {
+            $claim->setTownName(null);
+        }
     }
 
     /**
@@ -382,12 +390,14 @@ class PlayerClaimService
             $player->setFirstName($firstName);
         }
 
+        // A user who picked the player has seen the stored patronymic, so an empty value means "has none".
+        // A new claim linked by a moderator never saw it, so an empty value there says nothing.
         $patronymic = $claim->getPatronymic();
+        $clearable = $claim->getPlayer() !== null;
 
         if (
             $dto->shouldApply(PlayerClaimField::Patronymic)
-            && $patronymic !== null
-            && $patronymic !== ''
+            && ($patronymic !== null || $clearable)
             && $patronymic !== $player->getPatronymic()
         ) {
             $changes[] = new PlayerFieldChangeDTO(PlayerClaimField::Patronymic, $player->getPatronymic(), $patronymic);
@@ -399,6 +409,10 @@ class PlayerClaimService
         if ($applyTown && $town !== null && ($town->getId() === null || $town->getId() !== $player->getTown()?->getId())) {
             $changes[] = new PlayerFieldChangeDTO(PlayerClaimField::Town, $player->getTown()?->getName(), $town->getName());
             $player->setTown($town);
+        } elseif ($applyTown && $town === null && $clearable && $player->getTown() !== null) {
+            // The user picked the player and left the town empty: the person has no town (and so no country).
+            $changes[] = new PlayerFieldChangeDTO(PlayerClaimField::Town, $player->getTown()->getName(), null);
+            $player->setTown(null);
         }
 
         return $changes;

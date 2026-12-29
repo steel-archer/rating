@@ -300,7 +300,7 @@ class SubmitControllerTest extends WebTestCase
             },
         ];
 
-        yield 'user claims an existing player keeping the stored town and country' => [
+        yield 'user claims an existing player with the town left empty' => [
             'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml'],
             'loginAs' => 'user_regular',
             'action' => static fn(KernelBrowser $client, array $objects) => $client->request(

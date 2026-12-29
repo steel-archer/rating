@@ -897,6 +897,115 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             },
         ];
 
+        yield 'a claim without a patronymic removes it from the player who has one' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve('player_claim_proposal_clear', static fn(array $objects): array => []),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                $player = $playerOf('player_proposal_clear', $objects);
+                static::assertNull($player->getPatronymic());
+                static::assertSame('Львів', $player->getTown()?->getName());
+            },
+        ];
+
+        yield 'the patronymic stays when the moderator does not accept its removal' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_clear',
+                static fn(array $objects): array => ['applyFields' => ['town']],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                $player = $playerOf('player_proposal_clear', $objects);
+                static::assertSame('Побатькович', $player->getPatronymic());
+                static::assertSame('Львів', $player->getTown()?->getName());
+            },
+        ];
+
+        yield 'an empty patronymic sent by the moderator removes the one proposed by the user' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_override',
+                static fn(array $objects): array => ['patronymic' => ''],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                static::assertNull($playerOf('player_proposal_override', $objects)->getPatronymic());
+            },
+        ];
+
+        yield 'a new claim linked by a moderator does not remove the patronymic of the player' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_merge',
+                static fn(array $objects): array => ['playerId' => $objects['player_proposal_merge_target']->getId()],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                static::assertSame('Стара', $playerOf('player_proposal_merge_target', $objects)->getPatronymic());
+            },
+        ];
+
+        yield 'a claim without a town removes the town of the player' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve('player_claim_proposal_no_town', static fn(array $objects): array => []),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf, $userPlayerOf) {
+                $player = $playerOf('player_proposal_no_town', $objects);
+                static::assertNull($player->getTown());
+                static::assertSame($player->getId(), $userPlayerOf('user_proposal_no_town', $objects)?->getId());
+            },
+        ];
+
+        yield 'the town stays when the moderator does not accept its removal' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_no_town',
+                static fn(array $objects): array => ['applyFields' => ['lastName']],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                static::assertSame('Київ', $playerOf('player_proposal_no_town', $objects)->getTown()?->getName());
+            },
+        ];
+
+        yield 'an empty town sent by the moderator removes the town of the player' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_partial',
+                static fn(array $objects): array => ['townName' => ''],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                $player = $playerOf('player_proposal_partial', $objects);
+                static::assertNull($player->getTown());
+                static::assertSame('Мельник', $player->getLastName());
+            },
+        ];
+
+        yield 'a new claim linked by a moderator does not remove the town of the player' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_merge',
+                static fn(array $objects): array => [
+                    'playerId' => $objects['player_proposal_merge_target']->getId(),
+                    'townName' => '',
+                ],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                static::assertSame('Київ', $playerOf('player_proposal_merge_target', $objects)->getTown()?->getName());
+            },
+        ];
+
         yield 'unknown field in applyFields returns 422' => [
             'fixtures' => $proposalFixtures,
             'loginAs' => 'user_admin',

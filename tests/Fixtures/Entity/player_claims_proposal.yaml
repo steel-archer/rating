@@ -29,6 +29,26 @@ App\Common\Entity\Player:
         firstName: 'Олег'
         patronymic: null
         town: '@town_kyiv'
+    player_proposal_clear:
+        lastName: 'Андрюхін'
+        firstName: 'Сергій'
+        patronymic: 'Побатькович'
+        town: '@town_kyiv'
+    player_proposal_override:
+        lastName: 'Бондар'
+        firstName: 'Олена'
+        patronymic: 'Іванівна'
+        town: '@town_kyiv'
+    player_proposal_merge_target:
+        lastName: 'Злиття'
+        firstName: 'Ярина'
+        patronymic: 'Стара'
+        town: '@town_kyiv'
+    player_proposal_no_town:
+        lastName: 'Гончар'
+        firstName: 'Ірина'
+        patronymic: null
+        town: '@town_kyiv'
 App\Common\Entity\User:
     user_proposal_all:
         email: 'proposal_all@example.com'
@@ -65,6 +85,26 @@ App\Common\Entity\User:
     user_proposal_legacy:
         email: 'proposal_legacy@example.com'
         googleId: 'google_proposal_legacy'
+        roles: []
+        player: null
+    user_proposal_clear:
+        email: 'proposal_clear@example.com'
+        googleId: 'google_proposal_clear'
+        roles: []
+        player: null
+    user_proposal_override:
+        email: 'proposal_override@example.com'
+        googleId: 'google_proposal_override'
+        roles: []
+        player: null
+    user_proposal_merge:
+        email: 'proposal_merge@example.com'
+        googleId: 'google_proposal_merge'
+        roles: []
+        player: null
+    user_proposal_no_town:
+        email: 'proposal_no_town@example.com'
+        googleId: 'google_proposal_no_town'
         roles: []
         player: null
 App\Common\Entity\PlayerClaim:
@@ -121,6 +161,38 @@ App\Common\Entity\PlayerClaim:
         player: '@player_proposal_legacy'
         lastName: 'Іваненков'
         firstName: null
+        patronymic: null
+        town: null
+        status: 'pending'
+    player_claim_proposal_clear:
+        user: '@user_proposal_clear'
+        player: '@player_proposal_clear'
+        lastName: 'Андрюхін'
+        firstName: 'Сергій'
+        patronymic: null
+        town: '@town_lviv'
+        status: 'pending'
+    player_claim_proposal_override:
+        user: '@user_proposal_override'
+        player: '@player_proposal_override'
+        lastName: 'Бондар'
+        firstName: 'Олена'
+        patronymic: 'Петрівна'
+        town: null
+        status: 'pending'
+    player_claim_proposal_merge:
+        user: '@user_proposal_merge'
+        player: null
+        lastName: 'Злиття'
+        firstName: 'Ярина'
+        patronymic: null
+        town: null
+        status: 'pending'
+    player_claim_proposal_no_town:
+        user: '@user_proposal_no_town'
+        player: '@player_proposal_no_town'
+        lastName: 'Гончар'
+        firstName: 'Ірина'
         patronymic: null
         town: null
         status: 'pending'

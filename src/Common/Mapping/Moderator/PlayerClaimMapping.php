@@ -49,20 +49,14 @@ final class PlayerClaimMapping implements MappingInterface
         $changedFields = [];
 
         if ($target !== null) {
+            // A claim without a proposal says nothing, so its inputs start with the stored values.
+            // A claim with a proposal is taken as it is: a missing patronymic or town means the person has none.
             if (!$hasProposal) {
                 $lastName = $target->lastName;
-            }
-
-            // Nothing proposed for a value means the stored one stays, so the inputs start with it.
-            $firstName ??= $target->firstName;
-            $patronymic ??= $target->patronymic;
-
-            if ($townName === null) {
+                $firstName ??= $target->firstName;
+                $patronymic = $target->patronymic;
                 $townName = $target->townName;
                 $townId = $target->townId;
-            }
-
-            if ($countryId === null) {
                 $countryName = $target->countryName;
                 $countryId = $target->countryId;
             }
@@ -116,12 +110,15 @@ final class PlayerClaimMapping implements MappingInterface
             $changed[] = PlayerClaimField::FirstName->value;
         }
 
-        if ($patronymic !== null && $patronymic !== '' && $patronymic !== $target->patronymic) {
+        if (($patronymic ?? '') !== ($target->patronymic ?? '')) {
             $changed[] = PlayerClaimField::Patronymic->value;
         }
 
-        // A typed town (no id yet) is a change, and so is a town that moved to another country.
-        $townChanged = $townName !== null && $townName !== '' && ($townId === null || $townId !== $target->townId);
+        // Without a town the stored one is removed. A typed town (no id yet) is a change,
+        // and so is a town that moved to another country.
+        $townChanged = ($townName ?? '') === ''
+            ? $target->townId !== null
+            : ($townId === null || $townId !== $target->townId);
 
         if ($townChanged || ($countryId !== null && $countryId !== $target->countryId)) {
             $changed[] = PlayerClaimField::Town->value;

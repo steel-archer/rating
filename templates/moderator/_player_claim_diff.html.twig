@@ -6,7 +6,7 @@
     editable – true: the proposed values are inputs (claim about an existing player);
                false: they mirror the inputs of the claim card (a look-alike to link a new claim to)
 #}
-<table class="claim-diff" data-claim-diff data-player-version="{{ target.version }}" aria-label="{{ 'moderator.player_claim_diff'|trans }}">
+<table class="claim-diff" data-claim-diff data-clears-empty="{{ editable ? 'true' : 'false' }}" data-player-version="{{ target.version }}" aria-label="{{ 'moderator.player_claim_diff'|trans }}">
     <thead>
         <tr>
             <th>{{ 'moderator.player_claim_diff_field'|trans }}</th>
