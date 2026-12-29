@@ -120,6 +120,37 @@ function initSessionClaimEditForm() {
     });
 }
 
+function initSessionClaimDateForm() {
+    const form = /** @type {HTMLFormElement|null} */ (document.getElementById('session-claim-date-form'));
+    if (!form) {
+        return;
+    }
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+
+        const url = /** @type {string} */ (form.dataset.url);
+        const status = /** @type {HTMLElement} */ (document.getElementById('date-status'));
+        const playedAt = /** @type {HTMLInputElement} */ (form.querySelector('[name="playedAt"]')).value || null;
+
+        status.hidden = true;
+
+        apiPost(url, {playedAt})
+            .then(({ok, body}) => {
+                if (ok) {
+                    window.location.reload();
+                } else {
+                    status.textContent = body.error ? trans(body.error) : trans('common.error');
+                    status.hidden = false;
+                }
+            })
+            .catch(() => {
+                status.textContent = trans('common.error');
+                status.hidden = false;
+            });
+    });
+}
+
 function initSessionClaimActions() {
     document.addEventListener('click', (event) => {
         const approveBtn = /** @type {HTMLElement} */ (event.target).closest('[data-session-approve]');
@@ -418,4 +449,5 @@ initSessionClaimActions();
 document.addEventListener('turbo:load', () => {
     initSessionClaimForm();
     initSessionClaimEditForm();
+    initSessionClaimDateForm();
 });

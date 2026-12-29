@@ -1,0 +1,102 @@
+# Claims without a play date in tournaments with different deadlines.
+App\Common\Entity\User:
+    user_no_date_rep:
+        email: 'no_date_rep@example.com'
+        googleId: 'google_no_date_rep'
+        roles: []
+        player: '@player_shevchenko'
+    user_no_date_other:
+        email: 'no_date_other@example.com'
+        googleId: 'google_no_date_other'
+        roles: []
+        player: '@player_lesya'
+
+App\Classic\Entity\Tournament:
+    tournament_no_date:
+        name: 'Турнір із закритою реєстрацією'
+        status: '<(App\Classic\Enum\TournamentStatus::Published)>'
+        startedAt: '<(new \DateTimeImmutable("-30 days 00:00:00"))>'
+        endedAt: '<(new \DateTimeImmutable("+30 days 00:00:00"))>'
+        registrationDeadline: '<(new \DateTimeImmutable("-7 days 00:00:00"))>'
+        submissionDeadline: '<(new \DateTimeImmutable("+40 days 00:00:00"))>'
+        toursCount: 3
+        questionsPerTourMap: [12, 12, 12]
+    tournament_no_date_registration:
+        name: 'Турнір із відкритою реєстрацією'
+        status: '<(App\Classic\Enum\TournamentStatus::Published)>'
+        startedAt: '<(new \DateTimeImmutable("-30 days 00:00:00"))>'
+        endedAt: '<(new \DateTimeImmutable("+30 days 00:00:00"))>'
+        registrationDeadline: '<(new \DateTimeImmutable("+7 days 00:00:00"))>'
+        submissionDeadline: '<(new \DateTimeImmutable("+40 days 00:00:00"))>'
+        toursCount: 3
+        questionsPerTourMap: [12, 12, 12]
+    tournament_no_date_closed:
+        name: 'Турнір із закритим поданням результатів'
+        status: '<(App\Classic\Enum\TournamentStatus::Published)>'
+        startedAt: '<(new \DateTimeImmutable("-60 days 00:00:00"))>'
+        endedAt: '<(new \DateTimeImmutable("-30 days 00:00:00"))>'
+        registrationDeadline: '<(new \DateTimeImmutable("-7 days 00:00:00"))>'
+        submissionDeadline: '<(new \DateTimeImmutable("-1 day 00:00:00"))>'
+        toursCount: 3
+        questionsPerTourMap: [12, 12, 12]
+
+App\Classic\Entity\TournamentSession:
+    session_no_date:
+        tournament: '@tournament_no_date'
+        venue: '@venue_kyiv'
+        representative: '@player_shevchenko'
+        host: '@player_shevchenko'
+        estimatedTeams: 10
+        announcementUrl: 'https://example.com/announcement'
+    session_with_date:
+        tournament: '@tournament_no_date'
+        venue: '@venue_kyiv'
+        representative: '@player_shevchenko'
+        host: '@player_shevchenko'
+        playedAt: '<(new \DateTimeImmutable("-3 days 00:00:00"))>'
+    session_no_date_pending:
+        tournament: '@tournament_no_date'
+        venue: '@venue_kyiv'
+        representative: '@player_shevchenko'
+        host: '@player_shevchenko'
+    session_no_date_registration:
+        tournament: '@tournament_no_date_registration'
+        venue: '@venue_kyiv'
+        representative: '@player_shevchenko'
+        host: '@player_shevchenko'
+    session_no_date_closed:
+        tournament: '@tournament_no_date_closed'
+        venue: '@venue_kyiv'
+        representative: '@player_shevchenko'
+        host: '@player_shevchenko'
+
+App\Classic\Entity\SessionClaim:
+    claim_no_date:
+        session: '@session_no_date'
+        player: '@player_shevchenko'
+        status: '<(App\Classic\Enum\SessionClaimStatus::Approved)>'
+        createdAt: '<(new \DateTimeImmutable("-20 days"))>'
+        resolvedAt: '<(new \DateTimeImmutable("-19 days"))>'
+    claim_with_date:
+        session: '@session_with_date'
+        player: '@player_shevchenko'
+        status: '<(App\Classic\Enum\SessionClaimStatus::Approved)>'
+        createdAt: '<(new \DateTimeImmutable("-20 days"))>'
+        resolvedAt: '<(new \DateTimeImmutable("-19 days"))>'
+    claim_no_date_pending:
+        session: '@session_no_date_pending'
+        player: '@player_shevchenko'
+        status: '<(App\Classic\Enum\SessionClaimStatus::Pending)>'
+        createdAt: '<(new \DateTimeImmutable("-20 days"))>'
+    claim_no_date_registration:
+        session: '@session_no_date_registration'
+        player: '@player_shevchenko'
+        status: '<(App\Classic\Enum\SessionClaimStatus::Approved)>'
+        createdAt: '<(new \DateTimeImmutable("-20 days"))>'
+        resolvedAt: '<(new \DateTimeImmutable("-19 days"))>'
+    claim_no_date_closed:
+        session: '@session_no_date_closed'
+        player: '@player_shevchenko'
+        status: '<(App\Classic\Enum\SessionClaimStatus::Approved)>'
+        createdAt: '<(new \DateTimeImmutable("-50 days"))>'
+        resolvedAt: '<(new \DateTimeImmutable("-49 days"))>'

@@ -161,6 +161,65 @@ class EditControllerTest extends WebTestCase
             },
         ];
 
+        yield 'approved claim without a date offers to add it after the registration has closed' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/session_claims_without_date.yaml'],
+            'loginAs' => 'user_no_date_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_no_date']->getId() . '/edit',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client, array $objects) {
+                $form = $client->getCrawler()->filter('#session-claim-date-form');
+                static::assertCount(1, $form);
+                static::assertSame(
+                    '/my/session-claims/' . $objects['session_no_date']->getId() . '/date',
+                    $form->attr('data-url'),
+                );
+                static::assertCount(1, $form->filter('input[name="playedAt"][required]:not([disabled])'));
+                static::assertCount(1, $form->filter('button[type="submit"]'));
+            },
+        ];
+
+        yield 'date can not be added when it is already set' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/session_claims_without_date.yaml'],
+            'loginAs' => 'user_no_date_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_with_date']->getId() . '/edit',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                static::assertCount(0, $client->getCrawler()->filter('#session-claim-date-form'));
+            },
+        ];
+
+        yield 'date can not be added to a claim that is not approved' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/session_claims_without_date.yaml'],
+            'loginAs' => 'user_no_date_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_no_date_pending']->getId() . '/edit',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                static::assertCount(0, $client->getCrawler()->filter('#session-claim-date-form'));
+            },
+        ];
+
+        yield 'while the registration is open the date is set in the main form' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/session_claims_without_date.yaml'],
+            'loginAs' => 'user_no_date_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_no_date_registration']->getId() . '/edit',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                $crawler = $client->getCrawler();
+                static::assertCount(0, $crawler->filter('#session-claim-date-form'));
+                static::assertCount(1, $crawler->filter('#session-claim-edit-form input[name="playedAt"]:not([disabled])'));
+            },
+        ];
+
+        yield 'date can not be added after the submission deadline' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/session_claims_without_date.yaml'],
+            'loginAs' => 'user_no_date_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_no_date_closed']->getId() . '/edit',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                static::assertCount(0, $client->getCrawler()->filter('#session-claim-date-form'));
+            },
+        ];
+
         yield 'centralized tournament shows enter results buttons' => [
             'fixtures' => ['Entity/base.yaml', 'Entity/session_claims_centralized.yaml'],
             'loginAs' => 'user_representative_cen',

@@ -103,6 +103,24 @@
         {% if teams is not empty %}
             {{ include('my/_session_claim_squads_table.html.twig', {teams: teams, canEditSquads: canEditSquads}) }}
         {% endif %}
+    {% elseif canAddDate %}
+        <div class="card">
+            <h2>{{ 'session_claim.results_section_title'|trans }}</h2>
+            <p class="flash flash-info">{{ 'session_claim.results_need_date'|trans }}</p>
+            <form id="session-claim-date-form" class="tournament-form" data-url="{{ path('my_session_claim_add_date', {id: claim.sessionId}) }}">
+                <div id="date-status" class="form-error" hidden></div>
+                <div class="form-group">
+                    <label for="add-date">{{ 'session_claim.estimated_date'|trans }} *</label>
+                    <input type="date" id="add-date" name="playedAt" required{% if tournamentStartedAt %} min="{{ tournamentStartedAt|date('Y-m-d') }}"{% endif %}{% if tournamentEndedAt %} max="{{ tournamentEndedAt|date('Y-m-d') }}"{% endif %}>
+                    {% if tournamentStartedAt or tournamentEndedAt %}
+                        <small class="hint">{{ 'session_claim.date_range_hint'|trans({'%from%': tournamentStartedAt ? tournamentStartedAt|date('d.m.Y') : '—', '%to%': tournamentEndedAt ? tournamentEndedAt|date('d.m.Y') : '—'}) }}</small>
+                    {% endif %}
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ 'tournament.my.save'|trans }}</button>
+                </div>
+            </form>
+        </div>
     {% elseif resultsPendingDate %}
         <div class="card">
             <h2>{{ 'session_claim.results_section_title'|trans }}</h2>
