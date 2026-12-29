@@ -43,27 +43,76 @@ class PlayerClaimListControllerTest extends WebTestCase
     {
         $claimFixtures = ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml', 'Entity/player_claims.yaml'];
 
-        yield 'moderator sees claims with country column' => [
+        yield 'moderator sees every claim as a card' => [
             'fixtures' => $claimFixtures,
             'loginAs' => 'user_admin',
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
-                // Header contains a country column.
-                $headers = $crawler->filter('table thead th')->each(static fn(Crawler $th) => trim($th->text()));
-                static::assertContains('Країна', $headers);
+                static::assertCount(2, $crawler->filter('[data-claim-card]'));
 
-                // Every pending claim resolves its country (Ukraine) through town.
-                $rows = $crawler->filter('table tbody tr');
-                static::assertGreaterThanOrEqual(1, $rows->count());
-                foreach ($rows as $row) {
-                    $rowCrawler = new Crawler($row);
-                    // Existing-player claims show the country as text, new ones as an editable field.
-                    $country = $rowCrawler->filter('input[placeholder="Країна"]');
-                    static::assertStringContainsString(
-                        'Україна',
-                        $country->count() > 0 ? $country->attr('value') : $rowCrawler->text(),
-                    );
+                // The new claim has editable fields, its town resolves the country (Ukraine).
+                $newCard = $crawler->filter(sprintf('[data-claim-card="%d"]', $objects['player_claim_new_pending']->getId()));
+                static::assertSame('Україна', $newCard->filter('input[placeholder="Країна"]')->attr('value'));
+                static::assertSame('Новий', $newCard->filter('input[data-claim-last-name]')->attr('value'));
+                static::assertCount(0, $newCard->filter('[data-claim-diff]'));
+
+                // A claim submitted without corrections only names the player and has nothing to compare.
+                $legacyCard = $crawler->filter(sprintf('[data-claim-card="%d"]', $objects['player_claim_pending']->getId()));
+                static::assertStringContainsString('Франко', $legacyCard->filter('.claim-target')->text());
+                static::assertStringContainsString('не вносив виправлень', $legacyCard->text());
+                static::assertCount(0, $legacyCard->filter('[data-claim-diff]'));
+                static::assertCount(0, $legacyCard->filter('input[data-claim-last-name]'));
+            },
+        ];
+
+        yield 'claim about an existing player shows the table of changes with contacts' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/countries_baltic.yaml',
+                'Entity/tournaments.yaml',
+                'Entity/users.yaml',
+                'Entity/player_claims_proposal.yaml',
+            ],
+            'loginAs' => 'user_admin',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $card = $crawler->filter(sprintf('[data-claim-card="%d"]', $objects['player_claim_proposal_all']->getId()));
+                static::assertStringContainsString('Telegram: proposal_tg', $card->filter('.claim-contacts')->text());
+                static::assertStringContainsString('+380501112233', $card->filter('.claim-contacts')->text());
+
+                $diff = $card->filter('[data-claim-diff]');
+                static::assertCount(1, $diff);
+
+                // The stored value is shown next to the editable proposal.
+                $lastName = $diff->filter('tr[data-diff-row="lastName"]');
+                static::assertSame('Адамус', $lastName->attr('data-current'));
+                static::assertSame('Адамс', $lastName->filter('input[data-claim-last-name]')->attr('value'));
+                static::assertSame('Адамівна', $diff->filter('input[data-claim-patronymic]')->attr('value'));
+                static::assertSame('Львів', $diff->filter('input[data-claim-town]')->attr('value'));
+
+                // Only the values that differ can be applied, and they start accepted.
+                foreach (['lastName', 'patronymic', 'town'] as $field) {
+                    $checkbox = $diff->filter(sprintf('input[data-claim-apply="%s"]', $field));
+                    static::assertNotNull($checkbox->attr('checked'), $field);
+                    static::assertNull($checkbox->attr('disabled'), $field);
                 }
+                $unchanged = $diff->filter('input[data-claim-apply="firstName"]');
+                static::assertNull($unchanged->attr('checked'));
+                static::assertNotNull($unchanged->attr('disabled'));
+
+                static::assertStringContainsString('Є ще заявок на цього гравця: 1', $card->text());
+            },
+        ];
+
+        yield 'claim about a player who already has an account can only be rejected' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/tournaments.yaml', 'Entity/users.yaml', 'Entity/player_claims_conflict.yaml'],
+            'loginAs' => 'user_admin',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $card = $crawler->filter(sprintf('[data-claim-card="%d"]', $objects['player_claim_already_taken']->getId()));
+                static::assertStringContainsString('уже привʼязаний до іншого акаунта', $card->filter('.flash-error')->text());
+                static::assertNotNull($card->filter('button[data-player-claim-approve]')->attr('disabled'));
+                static::assertNull($card->filter('button[data-player-claim-reject]')->attr('disabled'));
             },
         ];
 
@@ -103,7 +152,7 @@ class PlayerClaimListControllerTest extends WebTestCase
             'loginAs' => 'user_admin',
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
-                static::assertStringContainsString('Схожі гравці:', $crawler->filter('table tbody')->text());
+                static::assertStringContainsString('Схожі гравці', $crawler->filter('[data-claim-card]')->text());
                 $playerId = (string) $objects['player_duplicate_free']->getId();
                 $linkButtons = $crawler->filter('button[data-player-claim-approve][data-player-id]');
                 static::assertCount(1, $linkButtons);
@@ -155,7 +204,7 @@ class PlayerClaimListControllerTest extends WebTestCase
                     (string) $objects['player_similar_free']->getId(),
                     $linkButtons->attr('data-player-id'),
                 );
-                static::assertStringContainsString('Андрюхін Сергій', $linkButtons->text());
+                static::assertStringContainsString('Андрюхін Сергій', $crawler->filter('.claim-link-panel h4')->text());
             },
         ];
 
@@ -170,7 +219,7 @@ class PlayerClaimListControllerTest extends WebTestCase
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
                 $claimId = (string) $objects['player_claim_sim_typo']->getId();
-                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $claimId))->first()->closest('tr');
+                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $claimId))->first()->closest('[data-claim-card]');
                 static::assertNotNull($row);
                 $text = $row->text();
                 // The exact match that already has an account goes first, then the typo match without one.
@@ -194,12 +243,12 @@ class PlayerClaimListControllerTest extends WebTestCase
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
                 $claimId = (string) $objects['player_claim_sim_swapped']->getId();
-                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $claimId))->first()->closest('tr');
+                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $claimId))->first()->closest('[data-claim-card]');
                 static::assertNotNull($row);
                 $linkButtons = $row->filter('button[data-player-id]');
                 static::assertCount(1, $linkButtons);
                 static::assertSame((string) $objects['player_sim_swapped']->getId(), $linkButtons->attr('data-player-id'));
-                static::assertStringContainsString('Мельник Оксана', $linkButtons->text());
+                static::assertStringContainsString('Мельник Оксана', $row->filter('.claim-link-panel h4')->text());
             },
         ];
 
@@ -214,15 +263,15 @@ class PlayerClaimListControllerTest extends WebTestCase
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
                 $firstId = (string) $objects['player_claim_sim_twin_first']->getId();
-                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $firstId))->first()->closest('tr');
+                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $firstId))->first()->closest('[data-claim-card]');
                 static::assertNotNull($row);
                 static::assertStringContainsString('Схожі заявки:', $row->text());
                 static::assertStringContainsString('Шевчено Остап (sim_twin_second@example.com)', $row->text());
-                static::assertStringNotContainsString('sim_twin_first@example.com)', $row->filter('small.hint')->last()->text());
+                static::assertStringNotContainsString('sim_twin_first@example.com)', $row->filter('.claim-warning')->text());
 
                 // A claim without look-alikes among the others shows no such hint.
                 $typoId = (string) $objects['player_claim_sim_typo']->getId();
-                $typoRow = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $typoId))->first()->closest('tr');
+                $typoRow = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $typoId))->first()->closest('[data-claim-card]');
                 static::assertNotNull($typoRow);
                 static::assertStringNotContainsString('Схожі заявки:', $typoRow->text());
             },
@@ -234,7 +283,7 @@ class PlayerClaimListControllerTest extends WebTestCase
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
                 static::assertCount(0, $crawler->filter('button[data-player-id]'));
-                static::assertStringNotContainsString('Схожі гравці:', $crawler->filter('table tbody')->text());
+                static::assertStringNotContainsString('Схожі гравці', $crawler->filter('[data-claim-card]')->text());
             },
         ];
 

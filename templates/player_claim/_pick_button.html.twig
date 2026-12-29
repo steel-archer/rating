@@ -1,0 +1,12 @@
+{# Button that fills the claim form with the data of the player, see assets/player-claim.js. #}
+<button type="button"
+        class="search-btn"
+        data-player-claim-pick="{{ player.id }}"
+        data-full-name="{{ player.fullName }}"
+        data-last-name="{{ player.lastName }}"
+        data-first-name="{{ player.firstName }}"
+        data-patronymic="{{ player.patronymic ?? '' }}"
+        data-country-id="{{ player.countryId ?? '' }}"
+        data-country-name="{{ player.countryName ?? '' }}"
+        data-town-id="{{ player.townId ?? '' }}"
+        data-town-name="{{ player.townName ?? '' }}">{{ 'player_claim.pick'|trans }}</button>

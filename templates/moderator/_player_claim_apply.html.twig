@@ -1,0 +1,9 @@
+{# Checkbox "apply this value to the player". Disabled while the proposal does not differ from the stored value. #}
+<label class="checkbox-label">
+    <input type="checkbox"
+           class="checkbox-input"
+           data-claim-apply="{{ field }}"
+           aria-label="{{ 'moderator.player_claim_diff_apply'|trans }}"
+           {% if changed %}checked{% else %}disabled{% endif %}>
+    <span class="checkbox-box"></span>
+</label>

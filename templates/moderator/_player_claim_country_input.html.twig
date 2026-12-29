@@ -1,0 +1,10 @@
+<div class="suggest-wrapper" data-suggest-url="{{ path('api_countries_suggest') }}">
+    <input type="text"
+           data-suggest-input
+           class="search-input search-input-sm"
+           autocomplete="off"
+           placeholder="{{ 'common.country'|trans }}"
+           value="{{ claim.countryName ?? '' }}">
+    <input type="hidden" id="claim-country-{{ claim.id }}" data-claim-country data-suggest-hidden value="{{ claim.countryId ?? '' }}">
+    <div class="suggest-dropdown" data-suggest-dropdown></div>
+</div>

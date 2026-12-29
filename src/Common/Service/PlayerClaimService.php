@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Common\Service;
 
-use App\Common\DTO\Request\ClaimExistingRequestDTO;
-use App\Common\DTO\Request\ClaimNewRequestDTO;
 use App\Common\DTO\Request\PlayerClaimApproveRequestDTO;
+use App\Common\DTO\Request\PlayerClaimRequestDTO;
 use App\Common\DTO\Response\Player\PlayerFieldChangeDTO;
 use App\Common\Entity\Country;
 use App\Common\Entity\Player;
@@ -123,37 +122,15 @@ class PlayerClaimService
     }
 
     /**
+     * Saves the user's claim. With a player id the user claims to be that existing player and the submitted
+     * values are corrections of the player's data, otherwise a new player is requested.
+     *
+     * @param PlayerClaimRequestDTO $dto
+     * @param User $user
      * @throws InvalidArgumentException
      * @throws PlayerClaimException
      */
-    public function claimExisting(ClaimExistingRequestDTO $dto, User $user): void
-    {
-        if ($user->getPlayer() !== null || $this->claimRepository->hasPendingClaim($user)) {
-            throw new PlayerClaimException('common.error');
-        }
-
-        $player = $this->playerRepository->find($dto->playerId);
-
-        if ($player === null || $this->userRepository->findOneBy(['player' => $player]) !== null) {
-            throw new PlayerClaimException('common.not_found');
-        }
-
-        $claim = new PlayerClaim();
-        $claim->setUser($user);
-        $claim->setPlayer($player);
-        $claim->setLastName($player->getLastName());
-
-        $this->em->persist($claim);
-        $this->em->flush();
-
-        $this->cache->invalidateTags([CacheTag::ModerationCounts->value]);
-    }
-
-    /**
-     * @throws InvalidArgumentException
-     * @throws PlayerClaimException
-     */
-    public function claimNew(ClaimNewRequestDTO $dto, User $user): void
+    public function submit(PlayerClaimRequestDTO $dto, User $user): void
     {
         if ($user->getPlayer() !== null || $this->claimRepository->hasPendingClaim($user)) {
             throw new PlayerClaimException('common.error');
@@ -165,15 +142,34 @@ class PlayerClaimService
         $claim->setFirstName($dto->firstName);
         $claim->setPatronymic($dto->patronymic);
 
+        $player = null;
+
+        if ($dto->playerId !== null) {
+            $player = $this->playerRepository->find($dto->playerId);
+
+            if ($player === null || $this->userRepository->findOneBy(['player' => $player]) !== null) {
+                throw new PlayerClaimException('common.not_found');
+            }
+
+            $claim->setPlayer($player);
+        }
+
         if ($dto->townId !== null) {
             $town = $this->townRepository->find($dto->townId);
+
             if ($town === null) {
                 throw new PlayerClaimException('venue.error.town_not_found');
             }
+
             $claim->setTown($town);
         } elseif ($dto->townName !== null && $dto->townName !== '') {
             $claim->setTownName($dto->townName);
             $claim->setCountry($this->resolveClaimCountry($dto->countryId));
+        } elseif ($player !== null && $dto->countryId !== null) {
+            // The country is stored only through the town, so another country without a town would be lost.
+            if ($dto->countryId !== $player->getTown()?->getCountry()->getId()) {
+                throw new PlayerClaimException('player_claim.town_required');
+            }
         }
 
         $this->em->persist($claim);

@@ -29,6 +29,7 @@ class ListController extends AbstractController
                 [
                     'similarPlayers' => $similarityFinder->findForClaims($claims),
                     'similarClaims' => $similarityFinder->findSimilarClaims($claims),
+                    'claimsPerPlayer' => $claimRepository->countPendingByPlayer(),
                 ],
             ),
         ]);

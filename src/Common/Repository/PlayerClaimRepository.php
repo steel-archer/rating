@@ -38,6 +38,30 @@ class PlayerClaimRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * Number of pending claims for every player that has any.
+     *
+     * @return array<int, int> claim count by player id
+     */
+    public function countPendingByPlayer(): array
+    {
+        $rows = $this->createQueryBuilder('c')
+            ->select('IDENTITY(c.player) AS playerId', 'COUNT(c.id) AS claims')
+            ->andWhere('c.status = :status')
+            ->andWhere('c.player IS NOT NULL')
+            ->setParameter('status', PlayerClaimStatus::Pending)
+            ->groupBy('c.player')
+            ->getQuery()
+            ->getArrayResult();
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $counts[(int) $row['playerId']] = (int) $row['claims'];
+        }
+
+        return $counts;
+    }
+
     public function hasPendingClaim(User $user): bool
     {
         return $this->count(['user' => $user, 'status' => PlayerClaimStatus::Pending]) > 0;

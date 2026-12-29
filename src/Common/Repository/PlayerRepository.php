@@ -7,9 +7,9 @@ namespace App\Common\Repository;
 use App\Common\Contract\PlayerTeamProviderInterface;
 use App\Common\DTO\Request\PlayerListRequestDTO;
 use App\Common\DTO\Request\PlayerSimilarityQueryDTO;
-use App\Common\DTO\Response\Player\FreePlayerListItemDTO;
 use App\Common\DTO\Response\Player\PlayerListItemDTO;
 use App\Common\DTO\Response\Player\PlayerSimilarityCandidateDTO;
+use App\Common\DTO\Response\Player\PlayerSnapshotDTO;
 use App\Common\DTO\Response\SuggestItemDTO;
 use App\Common\Entity\Player;
 use App\Common\Entity\Season;
@@ -115,7 +115,7 @@ class PlayerRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<FreePlayerListItemDTO>
+     * @return list<PlayerSnapshotDTO>
      */
     public function findFreeForList(PlayerListRequestDTO $requestDto): array
     {
@@ -123,7 +123,13 @@ class PlayerRepository extends ServiceEntityRepository
             ->select(
                 'p.id',
                 "CONCAT(p.lastName, ' ', p.firstName, ' ', COALESCE(p.patronymic, '')) AS fullName",
+                'p.lastName',
+                'p.firstName',
+                'p.patronymic',
+                'town.id AS townId',
                 'town.name AS townName',
+                'country.id AS countryId',
+                'country.name AS countryName',
             )
             ->leftJoin(User::class, 'u', 'WITH', 'u.player = p')
             ->andWhere('u.id IS NULL')
@@ -134,7 +140,7 @@ class PlayerRepository extends ServiceEntityRepository
             ->getQuery()
             ->getArrayResult();
 
-        return $this->mapper->mapMultiple($rows, FreePlayerListItemDTO::class);
+        return $this->mapper->mapMultiple($rows, PlayerSnapshotDTO::class);
     }
 
     /**
@@ -165,10 +171,11 @@ class PlayerRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('p')
             ->select(sprintf(
-                'NEW %s(p.id, p.lastName, p.firstName, p.patronymic, town.name, u.id)',
+                'NEW %s(p.id, p.lastName, p.firstName, p.patronymic, town.id, town.name, country.id, country.name, u.id)',
                 PlayerSimilarityCandidateDTO::class,
             ))
             ->leftJoin('p.town', 'town')
+            ->leftJoin('town.country', 'country')
             ->leftJoin('p.user', 'u');
         $conditions = $qb->expr()->orX();
 

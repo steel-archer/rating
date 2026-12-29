@@ -1,0 +1,126 @@
+<article class="card claim-card" data-claim-card="{{ claim.id }}">
+    <div class="claim-card-header">
+        <div class="claim-card-user">
+            <a href="mailto:{{ claim.userEmail }}">{{ claim.userEmail }}</a>
+            <span class="claim-type">
+                {% if claim.isNew %}
+                    {{ 'moderator.player_claim_new'|trans }}
+                {% else %}
+                    {{ 'moderator.player_claim_existing'|trans }}
+                {% endif %}
+            </span>
+        </div>
+        {% if claim.telegram or claim.facebook or claim.phone %}
+            <ul class="claim-contacts">
+                {% if claim.telegram %}<li>{{ 'contact.telegram'|trans }}: {{ claim.telegram }}</li>{% endif %}
+                {% if claim.facebook %}<li>{{ 'contact.facebook'|trans }}: {{ claim.facebook }}</li>{% endif %}
+                {% if claim.phone %}<li>{{ 'contact.phone'|trans }}: {{ claim.phone }}</li>{% endif %}
+            </ul>
+        {% endif %}
+    </div>
+
+    {% if claim.target %}
+        <p class="claim-target">
+            {{ 'moderator.player_claim_target'|trans }}
+            {{ include('_player_link.html.twig', {playerId: claim.target.id, playerName: claim.target.fullName, hasUser: claim.target.hasUser}, with_context: false) }}
+        </p>
+        {% if claim.target.hasUser %}
+            <div class="flash-error">{{ 'moderator.player_claim_target_taken'|trans }}</div>
+        {% endif %}
+        {% if claim.competingClaims > 0 %}
+            <p class="claim-warning">{{ 'moderator.player_claim_competing'|trans({'%count%': claim.competingClaims}) }}</p>
+        {% endif %}
+        {% if claim.hasProposal %}
+            {{ include('moderator/_player_claim_diff.html.twig', {claim: claim, target: claim.target, editable: true}, with_context: false) }}
+        {% else %}
+            <p class="hint">{{ 'moderator.player_claim_no_proposal'|trans }}</p>
+        {% endif %}
+    {% else %}
+        <div class="claim-fields">
+            <label class="claim-field">
+                <span>{{ 'player.last_name'|trans }}</span>
+                <input type="text"
+                       data-claim-last-name
+                       class="search-input search-input-sm"
+                       autocomplete="off"
+                       maxlength="255"
+                       placeholder="{{ 'player.last_name'|trans }}"
+                       value="{{ claim.lastName }}">
+            </label>
+            <label class="claim-field">
+                <span>{{ 'player.first_name'|trans }}</span>
+                <input type="text"
+                       data-claim-first-name
+                       class="search-input search-input-sm"
+                       autocomplete="off"
+                       maxlength="255"
+                       placeholder="{{ 'player.first_name'|trans }}"
+                       value="{{ claim.firstName ?? '' }}">
+            </label>
+            <label class="claim-field">
+                <span>{{ 'player.patronymic'|trans }}</span>
+                <input type="text"
+                       data-claim-patronymic
+                       class="search-input search-input-sm"
+                       autocomplete="off"
+                       maxlength="255"
+                       placeholder="{{ 'player.patronymic'|trans }}"
+                       value="{{ claim.patronymic ?? '' }}">
+            </label>
+            <div class="claim-field">
+                <span>{{ 'common.country'|trans }}</span>
+                {{ include('moderator/_player_claim_country_input.html.twig', {claim: claim}, with_context: false) }}
+            </div>
+            <div class="claim-field">
+                <span>{{ 'common.town'|trans }}</span>
+                {{ include('moderator/_player_claim_town_input.html.twig', {claim: claim}, with_context: false) }}
+            </div>
+        </div>
+
+        {% if claim.similarClaims is not empty %}
+            <p class="claim-warning">
+                {{ 'moderator.player_claim_similar_claims'|trans }}
+                {% for similarClaim in claim.similarClaims %}
+                    {{ similarClaim.fullName }} ({{ similarClaim.userEmail }}){% if not loop.last %}, {% endif %}
+                {% endfor %}
+            </p>
+        {% endif %}
+
+        {% if claim.similarPlayers is not empty %}
+            <section class="claim-similar">
+                <h3>{{ 'moderator.player_claim_similar'|trans }}</h3>
+                <ul class="claim-similar-list">
+                    {% for similar in claim.similarPlayers %}
+                        <li class="claim-similar-item">
+                            <div class="claim-similar-row">
+                                <span>
+                                    {{ include('_player_link.html.twig', {playerId: similar.id, playerName: similar.fullName, hasUser: similar.hasUser}, with_context: false) }}
+                                    {%- if similar.townName %} ({{ similar.townName }}){% endif %}
+                                    {%- if similar.hasUser %} — {{ 'moderator.player_claim_has_account'|trans }}{% endif %}
+                                </span>
+                                {% if not similar.hasUser %}
+                                    <button type="button" class="btn-link" data-player-claim-link="{{ similar.id }}">{{ 'moderator.player_claim_link'|trans }}</button>
+                                {% endif %}
+                            </div>
+                            {% if not similar.hasUser %}
+                                <div class="claim-link-panel" data-claim-link-panel="{{ similar.id }}" hidden>
+                                    <h4>{{ 'moderator.player_claim_link_title'|trans({'%name%': similar.fullName}) }}</h4>
+                                    {{ include('moderator/_player_claim_diff.html.twig', {claim: claim, target: similar, editable: false}, with_context: false) }}
+                                    <div class="claim-actions">
+                                        <button type="button" class="btn btn-approve" data-player-claim-approve="{{ claim.id }}" data-player-id="{{ similar.id }}">{{ 'moderator.player_claim_link_confirm'|trans }}</button>
+                                        <button type="button" class="btn-link" data-player-claim-link-cancel>{{ 'moderator.player_claim_link_cancel'|trans }}</button>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
+    {% endif %}
+
+    <div class="claim-actions claim-card-actions">
+        <button type="button" class="btn btn-reject" data-player-claim-reject="{{ claim.id }}">{{ 'moderator.reject'|trans }}</button>
+        <button type="button" class="btn btn-approve" data-player-claim-approve="{{ claim.id }}"{% if claim.target and claim.target.hasUser %} disabled{% endif %}>{{ 'moderator.approve'|trans }}</button>
+    </div>
+</article>

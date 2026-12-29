@@ -35,6 +35,13 @@ App\Common\Entity\User:
         googleId: 'google_proposal_all'
         roles: []
         player: null
+        telegram: 'proposal_tg'
+        phone: '+380501112233'
+    user_proposal_competitor:
+        email: 'proposal_competitor@example.com'
+        googleId: 'google_proposal_competitor'
+        roles: []
+        player: null
     user_proposal_partial:
         email: 'proposal_partial@example.com'
         googleId: 'google_proposal_partial'
@@ -68,6 +75,14 @@ App\Common\Entity\PlayerClaim:
         firstName: 'Тетяна'
         patronymic: 'Адамівна'
         town: '@town_lviv'
+        status: 'pending'
+    player_claim_proposal_competitor:
+        user: '@user_proposal_competitor'
+        player: '@player_proposal_all'
+        lastName: 'Адамус'
+        firstName: 'Тетяна'
+        patronymic: null
+        town: null
         status: 'pending'
     player_claim_proposal_partial:
         user: '@user_proposal_partial'

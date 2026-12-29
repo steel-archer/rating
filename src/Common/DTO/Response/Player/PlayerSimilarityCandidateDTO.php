@@ -16,7 +16,10 @@ final readonly class PlayerSimilarityCandidateDTO
         public string $lastName,
         public string $firstName,
         public ?string $patronymic,
+        public ?int $townId,
         public ?string $townName,
+        public ?int $countryId,
+        public ?string $countryName,
         ?int $userId,
     ) {
         $this->hasUser = $userId !== null;

@@ -7,7 +7,7 @@ namespace App\Common\Service;
 use App\Common\DTO\Request\PlayerSimilarityQueryDTO;
 use App\Common\DTO\Response\Moderator\SimilarClaimDTO;
 use App\Common\DTO\Response\Player\PlayerSimilarityCandidateDTO;
-use App\Common\DTO\Response\Player\SimilarPlayerDTO;
+use App\Common\DTO\Response\Player\PlayerSnapshotDTO;
 use App\Common\Entity\PlayerClaim;
 use App\Common\Helper\NameSimilarity;
 use App\Common\Mapping\Mapper;
@@ -59,7 +59,7 @@ class PlayerSimilarityFinder
      * Players similar to the "new player" claims (claims linked to a player are skipped).
      *
      * @param list<PlayerClaim> $claims
-     * @return array<int, list<SimilarPlayerDTO>> similar players by claim id, claims without matches are omitted
+     * @return array<int, list<PlayerSnapshotDTO>> similar players by claim id, claims without matches are omitted
      */
     public function findForClaims(array $claims, int $limit = self::DEFAULT_LIMIT): array
     {
@@ -82,9 +82,10 @@ class PlayerSimilarityFinder
      *
      * @param array<int, PlayerSimilarityQueryDTO> $queries queries keyed by a caller identifier
      * @param int $limit maximum number of players per query
-     * @return array<int, list<SimilarPlayerDTO>> similar players by the query key, keys without matches are omitted
+     * @param bool $withAccounts false leaves only the players that can be claimed (without an account)
+     * @return array<int, list<PlayerSnapshotDTO>> similar players by the query key, keys without matches are omitted
      */
-    public function find(array $queries, int $limit = self::DEFAULT_LIMIT): array
+    public function find(array $queries, int $limit = self::DEFAULT_LIMIT, bool $withAccounts = true): array
     {
         if ($queries === []) {
             return [];
@@ -97,6 +98,10 @@ class PlayerSimilarityFinder
             $scored = [];
 
             foreach ($candidates as $candidate) {
+                if (!$withAccounts && $candidate->hasUser) {
+                    continue;
+                }
+
                 $score = $this->score($query, $candidate);
 
                 if ($score !== null) {
@@ -114,13 +119,19 @@ class PlayerSimilarityFinder
             );
 
             $result[$key] = array_map(
-                static fn(array $item): SimilarPlayerDTO => new SimilarPlayerDTO(
+                static fn(array $item): PlayerSnapshotDTO => new PlayerSnapshotDTO(
                     id: $item[1]->id,
                     fullName: implode(
                         ' ',
                         array_filter([$item[1]->lastName, $item[1]->firstName, $item[1]->patronymic]),
                     ),
+                    lastName: $item[1]->lastName,
+                    firstName: $item[1]->firstName,
+                    patronymic: $item[1]->patronymic,
+                    townId: $item[1]->townId,
                     townName: $item[1]->townName,
+                    countryId: $item[1]->countryId,
+                    countryName: $item[1]->countryName,
                     hasUser: $item[1]->hasUser,
                 ),
                 array_slice($scored, 0, $limit),

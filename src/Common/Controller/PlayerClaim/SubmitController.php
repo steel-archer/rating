@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Common\Controller\PlayerClaim;
 
 use App\Common\Attribute\RateLimited;
-use App\Common\DTO\Request\ClaimNewRequestDTO;
+use App\Common\DTO\Request\PlayerClaimRequestDTO;
 use App\Common\Entity\User;
 use App\Common\Exception\PlayerClaimException;
 use App\Common\Service\PlayerClaimService;
@@ -16,12 +16,12 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route('/player-claim/new', name: 'player_claim_new', methods: ['POST'])]
+#[Route('/player-claim', name: 'player_claim_submit', methods: ['POST'])]
 #[RateLimited('claim')]
-class ClaimNewController extends AbstractController
+class SubmitController extends AbstractController
 {
     public function __invoke(
-        #[MapRequestPayload] ClaimNewRequestDTO $dto,
+        #[MapRequestPayload] PlayerClaimRequestDTO $dto,
         PlayerClaimService $service,
         UserContactsService $contactsService,
     ): JsonResponse {
@@ -32,9 +32,11 @@ class ClaimNewController extends AbstractController
         $user->setTermsAcceptedAt(new DateTimeImmutable());
 
         try {
-            $service->claimNew($dto, $user);
+            $service->submit($dto, $user);
         } catch (PlayerClaimException $ex) {
-            return $this->json(['error' => $ex->getMessage()], 422);
+            $code = $ex->getMessage() === 'common.not_found' ? 404 : 422;
+
+            return $this->json(['error' => $ex->getMessage()], $code);
         }
 
         return $this->json(['success' => true], 201);

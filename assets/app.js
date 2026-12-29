@@ -2,6 +2,7 @@
 import './stimulus_bootstrap.js';
 import './officials-suggest.js';
 import './player-claim.js';
+import './player-claim-form.js';
 import './session-claim.js';
 import './session-squad.js';
 import './session-results.js';

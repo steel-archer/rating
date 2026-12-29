@@ -1,0 +1,11 @@
+<div class="suggest-wrapper claim-town-wrapper" data-suggest-url="{{ path('api_towns_suggest') }}" data-claim-id="{{ claim.id }}" data-suggest-country="claim-country-{{ claim.id }}" data-suggest-require-country>
+    <input type="text"
+           data-suggest-input
+           data-claim-town
+           class="search-input search-input-sm"
+           placeholder="{{ 'common.town'|trans }}"
+           autocomplete="off"
+           value="{{ claim.townName ?? '' }}"
+           {% if claim.townIsNew %}data-town-is-new{% endif %}>
+    <div class="suggest-dropdown" data-suggest-dropdown></div>
+</div>
