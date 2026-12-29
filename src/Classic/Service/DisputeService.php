@@ -125,7 +125,8 @@ class DisputeService
 
         $answer->setDisputeStatus(DisputeStatus::Accepted);
         $answer->setDisputeComment($comment);
-        $answer->setIsCorrect(true);
+        // A removed question gives no point, whatever the jury decides about the answer to it.
+        $answer->setIsCorrect(!$answer->isQuestionRemoved());
 
         $sessionTeam = $answer->getTournamentSessionTeam();
         $sessionTeam->recalculateScore();

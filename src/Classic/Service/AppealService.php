@@ -109,7 +109,8 @@ class AppealService
             ->getId();
 
         if ($appeal->getType() === AppealType::Accept) {
-            $answer->setIsCorrect(true);
+            // A removed question gives no point, even when the answer to it is accepted.
+            $answer->setIsCorrect(!$answer->isQuestionRemoved());
             $this->em->flush();
             $sessionTeamId = $answer->getTournamentSessionTeam()->getId();
             $this->recalculateScore($sessionTeamId);
