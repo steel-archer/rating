@@ -26,6 +26,7 @@ class SquadControllerTest extends WebTestCase
         ?string $loginAs,
         callable $uri,
         int $expectedStatus,
+        ?callable $afterCallback = null,
     ): void {
         $client = static::createClient();
         $objects = self::loadFixtures($fixtures);
@@ -37,6 +38,9 @@ class SquadControllerTest extends WebTestCase
         $client->request('GET', $uri($objects));
 
         static::assertResponseStatusCodeSame($expectedStatus);
+        if ($afterCallback !== null) {
+            $afterCallback();
+        }
     }
 
     /**
@@ -49,6 +53,10 @@ class SquadControllerTest extends WebTestCase
             'loginAs' => 'user_squad_rep',
             'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_squad_approved']->getId() . '/squad',
             'expectedStatus' => 200,
+            'afterCallback' => static function (): void {
+                // The unsaved squad lives in the script, so "Back" must not restore the page from the Turbo cache.
+                static::assertSelectorExists('meta[name="turbo-cache-control"][content="no-cache"]');
+            },
         ];
 
         yield 'access denied for non-owner' => [

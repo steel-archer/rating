@@ -2,6 +2,14 @@
 import { debounce } from './debounce.js';
 
 /**
+ * Suggest wrappers that already have their handlers. They are not marked in the DOM:
+ * Turbo restores a page from its cache with the attributes but without the handlers.
+ *
+ * @type {WeakSet<HTMLElement>}
+ */
+export const initializedSuggests = new WeakSet();
+
+/**
  * @param {HTMLInputElement} input
  * @param {HTMLElement} dropdown
  * @param {string} apiUrl

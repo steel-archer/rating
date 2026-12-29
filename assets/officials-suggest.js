@@ -1,5 +1,5 @@
 // @ts-check
-import { initSuggestBehavior } from './suggest-base.js';
+import { initSuggestBehavior, initializedSuggests } from './suggest-base.js';
 import { trans } from './trans.js';
 
 /** @type {WeakSet<HTMLElement>} */
@@ -79,7 +79,8 @@ function initOfficialsSuggest(wrapper) {
     }
     const fieldName = /** @type {string} */ (group.dataset.role);
     initializedWrappers.add(wrapper);
-    wrapper.dataset.suggestInit = '1';
+    // Keeps suggest.js from adding its own handlers to the same field.
+    initializedSuggests.add(wrapper);
 
     initSuggestBehavior(input, dropdown, apiUrl, (item) => {
         const existing = group.querySelectorAll(`input[value="${item.id}"]`);

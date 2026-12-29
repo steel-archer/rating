@@ -2,6 +2,9 @@
 
 {% block title %}{{ 'team_management.title'|trans }} — {{ 'site.title'|trans }}{% endblock %}
 
+{# The unsaved squad lives in the script only, so "Back" has to load the page again. #}
+{% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+
 {% block breadcrumbs %}
     <nav class="breadcrumbs"><a href="{{ path('home') }}">{{ 'nav.home'|trans }}</a><span>{{ 'team_management.title'|trans }}</span></nav>
 {% endblock %}

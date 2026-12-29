@@ -66,6 +66,9 @@ class IndexControllerTest extends WebTestCase
                 static::assertStringContainsString('Франко', $text);
                 static::assertStringContainsString('Зробити капітаном', $text);
 
+                // The unsaved squad lives in the script, so "Back" must not restore the page from the Turbo cache.
+                static::assertSelectorExists('meta[name="turbo-cache-control"][content="no-cache"]');
+
                 // Country field is prefilled in the edit-team form (cascades into town suggest).
                 $countryValue = $crawler->filter('#team-country-id')->closest('.suggest-wrapper')
                     ->filter('[data-suggest-input]')->attr('value');

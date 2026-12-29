@@ -2,12 +2,15 @@
 import { apiPost } from './api.js';
 import { trans } from './trans.js';
 
+/** @type {WeakSet<HTMLElement>} */
+const initializedForms = new WeakSet();
+
 function initContactsForm() {
     const form = /** @type {HTMLFormElement|null} */ (document.getElementById('contacts-form'));
-    if (!form || form.dataset.initialized) {
+    if (!form || initializedForms.has(form)) {
         return;
     }
-    form.dataset.initialized = 'true';
+    initializedForms.add(form);
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();
