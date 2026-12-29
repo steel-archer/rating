@@ -25,9 +25,35 @@ final class NameSimilarity
      */
     public static function distance(string $first, string $second): int
     {
+        return self::lettersDistance(self::letters($first), self::letters($second));
+    }
+
+    /**
+     * Names are similar when they differ by no more than a few letters; very short names must match exactly.
+     */
+    public static function isSimilar(string $first, string $second): bool
+    {
         $left = self::letters($first);
         $right = self::letters($second);
+        $leftCount = count($left);
+        $rightCount = count($right);
+        $tolerance = min(self::MAX_TOLERANCE, intdiv(max($leftCount, $rightCount), self::LETTERS_PER_EDIT));
 
+        // The distance is never smaller than the difference of the lengths, so most pairs of
+        // unrelated names are dismissed without the quadratic computation.
+        if (abs($leftCount - $rightCount) > $tolerance) {
+            return false;
+        }
+
+        return self::lettersDistance($left, $right) <= $tolerance;
+    }
+
+    /**
+     * @param list<string> $left
+     * @param list<string> $right
+     */
+    private static function lettersDistance(array $left, array $right): int
+    {
         $leftCount = count($left);
         $rightCount = count($right);
 
@@ -49,17 +75,6 @@ final class NameSimilarity
         }
 
         return $previous[$rightCount];
-    }
-
-    /**
-     * Names are similar when they differ by no more than a few letters; very short names must match exactly.
-     */
-    public static function isSimilar(string $first, string $second): bool
-    {
-        $longest = max(count(self::letters($first)), count(self::letters($second)));
-        $tolerance = min(self::MAX_TOLERANCE, intdiv($longest, self::LETTERS_PER_EDIT));
-
-        return self::distance($first, $second) <= $tolerance;
     }
 
     /**
