@@ -467,7 +467,10 @@ function initDocumentBlock(block) {
                     const entry = document.createElement('div');
                     entry.className = 'document-entry';
                     entry.dataset.documentId = String(body.document.id);
-                    entry.innerHTML = `<a href="${downloadBase}${body.document.id}/download" class="document-link">${escapeHtml(body.document.originalName)}</a>`
+                    const linkAttributes = visibility === 'closed'
+                        ? 'class="document-link package-link"'
+                        : 'class="document-link" data-turbo="false"';
+                    entry.innerHTML = `<a href="${downloadBase}${body.document.id}/download" ${linkAttributes}>${escapeHtml(body.document.originalName)}</a>`
                         + ` <span class="document-size">(${Math.round(body.document.size / 1024)} KB)</span>`
                         + ` <button type="button" class="btn-remove" data-document-delete="${body.document.id}">\u00d7</button>`;
                     list.appendChild(entry);

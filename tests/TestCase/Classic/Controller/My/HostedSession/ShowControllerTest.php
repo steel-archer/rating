@@ -60,7 +60,7 @@ class ShowControllerTest extends WebTestCase
             'expectedStatus' => 200,
             'afterCallback' => static function (KernelBrowser $client) {
                 $crawler = $client->getCrawler();
-                static::assertCount(1, $crawler->filter('a.document-link'));
+                static::assertCount(1, $crawler->filter('a.document-link.package-link'));
             },
         ];
 

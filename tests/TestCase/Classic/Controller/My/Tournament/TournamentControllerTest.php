@@ -6,6 +6,7 @@ namespace App\Tests\TestCase\Classic\Controller\My\Tournament;
 
 use App\Classic\Entity\Tournament;
 use App\Classic\Entity\TournamentModerationClaim;
+use App\Classic\Enum\TournamentDocumentVisibility;
 use App\Classic\Enum\TournamentFormat;
 use App\Classic\Enum\TournamentModerationStatus;
 use App\Classic\Enum\TournamentOnlineMode;
@@ -1067,6 +1068,24 @@ class TournamentControllerTest extends WebTestCase
                     ->getRepository(Tournament::class)
                     ->find($objects['tournament_draft']->getId());
                 static::assertNotNull($tournament);
+            },
+        ];
+
+        yield 'edit page warns about downloading the package, not an open document' => [
+            'fixtures' => $fixtures,
+            'loginAs' => 'user_creator',
+            'action' => static function (KernelBrowser $client, array $objects) {
+                $tournamentId = $objects['tournament_published']->getId();
+                self::createDocumentDirectly($tournamentId);
+                self::createDocumentDirectly($tournamentId, TournamentDocumentVisibility::Open);
+                $client->request('GET', '/my/tournaments/' . $tournamentId . '/edit');
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                $crawler = $client->getCrawler();
+                static::assertCount(1, $crawler->filter('[data-visibility="closed"] a.package-link'));
+                static::assertCount(1, $crawler->filter('[data-visibility="open"] a.document-link[data-turbo="false"]'));
+                static::assertCount(0, $crawler->filter('[data-visibility="open"] a.package-link'));
             },
         ];
 
