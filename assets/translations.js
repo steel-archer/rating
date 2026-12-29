@@ -595,6 +595,7 @@ export default {
     "venue.venue": "Майданчик",
     "results.current_results": "Поточні результати",
     "results.download_template": "Завантажити шаблон",
+    "results.error.answer_has_appeal": "Команда «%1%», запитання %2%: на цю відповідь подано апеляцію, тому файл не може її змінити. Залиште в клітинці текст спірної відповіді або завантажте новий шаблон.",
     "results.error.file_too_large": "Файл занадто великий (максимум 5 МБ)",
     "results.error.incomplete_results": "Неповні результати для команди «%1%»: %2% з %3% питань",
     "results.error.invalid_file_format": "Невірний формат файлу (очікується .xlsx)",

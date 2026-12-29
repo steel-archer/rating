@@ -7,12 +7,15 @@ namespace App\Classic\Service;
 use App\Classic\Entity\TournamentSession;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamAnswer;
+use App\Classic\Enum\AppealType;
 use App\Classic\Enum\DisputeStatus;
+use App\Classic\Repository\AppealRepository;
 use App\Classic\Repository\TournamentSessionTeamAnswerRepository;
 use App\Classic\Repository\TournamentSessionTeamRepository;
 use App\Classic\Service\Cache\CacheInvalidator;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -29,6 +32,7 @@ class SessionResultUploadService
     public function __construct(
         private TournamentSessionTeamRepository $sessionTeamRepository,
         private TournamentSessionTeamAnswerRepository $answerRepository,
+        private AppealRepository $appealRepository,
         private EntityManagerInterface $em,
         private CacheInvalidator $cacheInvalidator,
     ) {
@@ -82,7 +86,12 @@ class SessionResultUploadService
                     $questionNumber = $questionOffset + $q;
                     $col = $this->questionColumn($q);
                     $value = $answerMap[$teamId][$questionNumber] ?? 0;
-                    $sheet->setCellValue($col . $currentRow, $value);
+                    if (is_string($value)) {
+                        // Otherwise a text like "1.50" or "=2+2" would become a number or a formula.
+                        $sheet->setCellValueExplicit($col . $currentRow, $value, DataType::TYPE_STRING);
+                    } else {
+                        $sheet->setCellValue($col . $currentRow, $value);
+                    }
                 }
 
                 $currentRow++;
@@ -125,15 +134,19 @@ class SessionResultUploadService
         $questionsPerTourMap = $this->getTournamentStructure($session);
         $toursCount = count($questionsPerTourMap);
 
-        $sessionTeams = $this->sessionTeamRepository->findBySessionWithTeamAndTown($session);
+        $sessionTeams = $this->sessionTeamRepository->findBySessionWithTeamAndAnswers($session);
 
         if ($sessionTeams === []) {
             throw new LogicException('results.error.no_teams');
         }
 
         $sessionTeamsById = [];
+        $disputeTexts = [];
         foreach ($sessionTeams as $sessionTeam) {
             $sessionTeamsById[$sessionTeam->getId()] = $sessionTeam;
+            foreach ($sessionTeam->getAnswers() as $answer) {
+                $disputeTexts[$sessionTeam->getId()][$answer->getQuestionNumber()] = $this->trimmedDisputeText($answer);
+            }
         }
 
         try {
@@ -185,7 +198,13 @@ class SessionResultUploadService
                 $stringValue = trim((string) $value);
                 $questionNumber = $offset + $q;
 
-                if ($stringValue === '0' || $stringValue === '1') {
+                if ($stringValue === ($disputeTexts[$teamId][$questionNumber] ?? null)) {
+                    // Comes first: the text of a disputed answer may itself be "0", "1" or another number.
+                    $parsedResults[$teamId][$questionNumber] = [
+                        'isCorrect' => false,
+                        'disputeText' => $stringValue,
+                    ];
+                } elseif ($stringValue === '0' || $stringValue === '1') {
                     $parsedResults[$teamId][$questionNumber] = [
                         'isCorrect' => $stringValue === '1',
                         'disputeText' => null,
@@ -223,6 +242,10 @@ class SessionResultUploadService
                     break 2;
                 }
             }
+        }
+
+        if ($errors === []) {
+            $errors = $this->validateAppealedAnswers($sessionTeamsById, $parsedResults);
         }
 
         if ($errors !== []) {
@@ -301,40 +324,114 @@ class SessionResultUploadService
     }
 
     /**
+     * An appeal belongs to the answer it was filed on, so the upload must neither remove that answer nor
+     * change the disputed text an appeal to accept it is about.
+     *
+     * @param array<int, TournamentSessionTeam> $sessionTeamsById
+     * @param array<int, array<int, array{isCorrect: bool, disputeText: ?string}>> $parsedResults
+     *
+     * @return list<string>
+     */
+    private function validateAppealedAnswers(array $sessionTeamsById, array $parsedResults): array
+    {
+        $appeals = $this->appealRepository->findBySessionTeamIds(array_keys($sessionTeamsById));
+
+        $errors = [];
+        foreach ($appeals as $appeal) {
+            $answer = $appeal->getTournamentSessionTeamAnswer();
+            $sessionTeam = $answer->getTournamentSessionTeam();
+            $questionNumber = $answer->getQuestionNumber();
+            $uploaded = $parsedResults[$sessionTeam->getId()][$questionNumber] ?? null;
+
+            $isAllowed = $uploaded !== null
+                && ($appeal->getType() === AppealType::Remove || $this->keepsDispute($answer, $uploaded));
+
+            if (!$isAllowed) {
+                $teamName = $sessionTeam->getOneTimeName() ?? $sessionTeam->getTeam()->getName();
+                $errors[] = "results.error.answer_has_appeal:$teamName:$questionNumber";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Updates the stored answers in place, so that the decisions of the jury and the appeals survive.
+     *
      * @param array<int, TournamentSessionTeam> $sessionTeamsById
      * @param array<int, array<int, array{isCorrect: bool, disputeText: ?string}>> $parsedResults
      */
     private function saveResults(array $sessionTeamsById, array $parsedResults): void
     {
-        $teamIds = array_keys($parsedResults);
-
-        $this->answerRepository->deleteBySessionTeamIds($teamIds);
-
-        // Insert new answers
-        foreach ($parsedResults as $teamId => $answers) {
+        foreach ($parsedResults as $teamId => $uploadedAnswers) {
             $sessionTeam = $sessionTeamsById[$teamId];
             $sessionTeam->setResultsSubmitted(false);
-            $sessionTeam->getAnswers()->clear();
 
-            foreach ($answers as $questionNumber => $answerData) {
-                $answer = new TournamentSessionTeamAnswer();
-                $answer->setTournamentSessionTeam($sessionTeam);
-                $answer->setQuestionNumber($questionNumber);
-                $answer->setIsCorrect($answerData['isCorrect']);
+            $existingAnswers = [];
+            foreach ($sessionTeam->getAnswers()->toArray() as $answer) {
+                if (isset($uploadedAnswers[$answer->getQuestionNumber()])) {
+                    $existingAnswers[$answer->getQuestionNumber()] = $answer;
+                } else {
+                    // The tournament has got fewer questions since the previous upload.
+                    $sessionTeam->getAnswers()->removeElement($answer);
+                    $this->em->remove($answer);
+                }
+            }
 
-                if ($answerData['disputeText'] !== null) {
-                    $answer->setDisputeText($answerData['disputeText']);
-                    $answer->setDisputeStatus(DisputeStatus::Created);
+            foreach ($uploadedAnswers as $questionNumber => $uploaded) {
+                $answer = $existingAnswers[$questionNumber] ?? null;
+
+                if ($answer === null) {
+                    $answer = new TournamentSessionTeamAnswer();
+                    $answer->setTournamentSessionTeam($sessionTeam);
+                    $answer->setQuestionNumber($questionNumber);
+                    $sessionTeam->getAnswers()->add($answer);
+                    $this->em->persist($answer);
+                } elseif ($this->keepsDispute($answer, $uploaded)) {
+                    continue;
                 }
 
-                $sessionTeam->getAnswers()->add($answer);
-                $this->em->persist($answer);
+                $answer->setIsCorrect($uploaded['isCorrect']);
+                $answer->setDisputeText($uploaded['disputeText']);
+                $answer->setDisputeStatus($uploaded['disputeText'] === null ? null : DisputeStatus::Created);
+                $answer->setDisputeComment(null);
             }
 
             $sessionTeam->recalculateScore();
         }
 
         $this->em->flush();
+    }
+
+    /**
+     * Whether the uploaded value leaves the disputed answer, with the decision on it, as it is.
+     *
+     * A disputed answer can also be entered on the site on top of an uploaded "0", so the file of the
+     * representative may still have "0" for it. Therefore "0" removes a disputed answer only until it is
+     * submitted to the jury, the same as on the site.
+     *
+     * @param array{isCorrect: bool, disputeText: ?string} $uploaded
+     */
+    private function keepsDispute(TournamentSessionTeamAnswer $answer, array $uploaded): bool
+    {
+        if ($answer->getDisputeStatus() === null) {
+            return false;
+        }
+
+        if ($uploaded['disputeText'] !== null) {
+            return $uploaded['disputeText'] === $this->trimmedDisputeText($answer);
+        }
+
+        if ($uploaded['isCorrect']) {
+            return $answer->isCorrect() || $answer->getDisputeStatus() === DisputeStatus::Accepted;
+        }
+
+        return $answer->getDisputeStatus() !== DisputeStatus::Created;
+    }
+
+    private function trimmedDisputeText(TournamentSessionTeamAnswer $answer): ?string
+    {
+        return $answer->getDisputeText() === null ? null : trim($answer->getDisputeText());
     }
 
     /**

@@ -1,0 +1,11 @@
+App\Classic\Entity\Appeal:
+    appeal_reupload_accept:
+        tournamentSessionTeamAnswer: '@answer_reupload_6'
+        type: '<(App\Classic\Enum\AppealType::Accept)>'
+        text: 'Наша відповідь правильна'
+        status: '<(App\Classic\Enum\AppealStatus::Accepted)>'
+    appeal_reupload_remove:
+        tournamentSessionTeamAnswer: '@answer_reupload_7'
+        type: '<(App\Classic\Enum\AppealType::Remove)>'
+        text: 'Запитання некоректне'
+        status: '<(App\Classic\Enum\AppealStatus::Pending)>'

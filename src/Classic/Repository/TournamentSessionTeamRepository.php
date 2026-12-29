@@ -90,6 +90,22 @@ class TournamentSessionTeamRepository extends ServiceEntityRepository
     /**
      * @return list<TournamentSessionTeam>
      */
+    public function findBySessionWithTeamAndAnswers(TournamentSession $session): array
+    {
+        return $this->createQueryBuilder('st')
+            ->join('st.team', 'team')
+            ->leftJoin('st.answers', 'answer')
+            ->addSelect('team', 'answer')
+            ->where('st.tournamentSession = :session')
+            ->setParameter('session', $session)
+            ->orderBy('team.name', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @return list<TournamentSessionTeam>
+     */
     public function findBySessionOrderedByScore(TournamentSession $session): array
     {
         return $this->createQueryBuilder('st')

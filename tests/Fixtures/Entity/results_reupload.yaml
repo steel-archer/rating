@@ -1,0 +1,105 @@
+App\Common\Entity\User:
+    user_reupload_rep:
+        email: 'reupload_rep@example.com'
+        googleId: 'google_reupload_rep'
+        roles: []
+        player: '@player_shevchenko'
+
+App\Classic\Entity\Tournament:
+    tournament_reupload:
+        name: 'Турнір із розглянутими спірними відповідями'
+        status: '<(App\Classic\Enum\TournamentStatus::Published)>'
+        season: '@season_current'
+        startedAt: '<(new \DateTimeImmutable("-30 days 00:00:00"))>'
+        endedAt: '<(new \DateTimeImmutable("+30 days 00:00:00"))>'
+        submissionDeadline: '<(new \DateTimeImmutable("+1 year 00:00:00"))>'
+        toursCount: 2
+        questionsPerTourMap: [6, 6]
+
+App\Classic\Entity\TournamentSession:
+    session_reupload:
+        tournament: '@tournament_reupload'
+        venue: '@venue_kyiv'
+        representative: '@player_shevchenko'
+        host: '@player_shevchenko'
+        playedAt: '<(new \DateTimeImmutable("-1 day"))>'
+        estimatedTeams: 1
+
+App\Classic\Entity\SessionClaim:
+    claim_reupload:
+        session: '@session_reupload'
+        player: '@player_shevchenko'
+        status: '<(App\Classic\Enum\SessionClaimStatus::Approved)>'
+        createdAt: '<(new \DateTimeImmutable("-5 days"))>'
+        resolvedAt: '<(new \DateTimeImmutable("-4 days"))>'
+
+App\Classic\Entity\TournamentSessionTeam:
+    session_team_reupload:
+        tournamentSession: '@session_reupload'
+        team: '@team_alpha'
+        score: 3
+        resultsSubmitted: true
+
+App\Classic\Entity\TournamentSessionTeamAnswer:
+    answer_reupload_1:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 1
+        isCorrect: true
+    answer_reupload_2:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 2
+        isCorrect: true
+        disputeText: 'прийнята відповідь'
+        disputeStatus: '<(App\Classic\Enum\DisputeStatus::Accepted)>'
+        disputeComment: 'зараховано'
+    answer_reupload_3:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 3
+        isCorrect: false
+        disputeText: 'відхилена відповідь'
+        disputeStatus: '<(App\Classic\Enum\DisputeStatus::Rejected)>'
+        disputeComment: 'не зараховано'
+    answer_reupload_4:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 4
+        isCorrect: false
+        disputeText: 'подана відповідь'
+        disputeStatus: '<(App\Classic\Enum\DisputeStatus::Submitted)>'
+    answer_reupload_5:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 5
+        isCorrect: false
+        disputeText: 'неподана відповідь'
+        disputeStatus: '<(App\Classic\Enum\DisputeStatus::Created)>'
+    # Credited by an appeal after the jury had rejected the disputed answer
+    answer_reupload_6:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 6
+        isCorrect: true
+        disputeText: 'зарахована за апеляцією'
+        disputeStatus: '<(App\Classic\Enum\DisputeStatus::Rejected)>'
+        disputeComment: 'не зараховано'
+    answer_reupload_7:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 7
+        isCorrect: false
+    answer_reupload_8:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 8
+        isCorrect: false
+    answer_reupload_9:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 9
+        isCorrect: false
+    answer_reupload_10:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 10
+        isCorrect: false
+    answer_reupload_11:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 11
+        isCorrect: false
+    answer_reupload_12:
+        tournamentSessionTeam: '@session_team_reupload'
+        questionNumber: 12
+        isCorrect: false
