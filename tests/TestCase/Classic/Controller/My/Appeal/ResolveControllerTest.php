@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\TestCase\Classic\Controller\My\Appeal;
 
 use App\Classic\Entity\Appeal;
+use App\Classic\Entity\Tournament;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamAnswer;
 use App\Classic\Enum\AppealStatus;
@@ -95,6 +96,10 @@ class ResolveControllerTest extends WebTestCase
                 static::assertTrue($answerBeta->isQuestionRemoved());
                 static::assertFalse($answerBeta->isCorrect());
 
+                // Later uploads take the removed questions from the tournament
+                $tournament = $em->getRepository(Tournament::class)->find($objects['tournament_appeal']->getId());
+                static::assertSame([2, 3], $tournament->getRemovedQuestions());
+
                 // Scores recalculated
                 $teamAlpha = $em->getRepository(TournamentSessionTeam::class)
                     ->find($objects['session_team_appeal_alpha']->getId());
@@ -103,6 +108,10 @@ class ResolveControllerTest extends WebTestCase
                 $teamBeta = $em->getRepository(TournamentSessionTeam::class)
                     ->find($objects['session_team_appeal_beta']->getId());
                 static::assertSame(1, $teamBeta->getScore());
+            },
+            'beforeRequest' => static function (array $objects) {
+                $objects['tournament_appeal']->addRemovedQuestion(2);
+                static::getContainer()->get('doctrine')->getManager()->flush();
             },
         ];
 

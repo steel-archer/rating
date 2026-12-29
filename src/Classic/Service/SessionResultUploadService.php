@@ -13,6 +13,7 @@ use App\Classic\Repository\AppealRepository;
 use App\Classic\Repository\TournamentSessionTeamAnswerRepository;
 use App\Classic\Repository\TournamentSessionTeamRepository;
 use App\Classic\Service\Cache\CacheInvalidator;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -131,6 +132,25 @@ class SessionResultUploadService
             return $errors;
         }
 
+        return $this->em->wrapInTransaction(function () use ($session, $file): array {
+            /*
+             * Nothing may change between reading the answers and saving them: the jury may be removing a
+             * question right now, or the same file may have been sent twice.
+             */
+            $this->em->refresh($session->getTournament(), LockMode::PESSIMISTIC_WRITE);
+
+            return $this->importResults($session, $file);
+        });
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @throws LogicException
+     */
+    private function importResults(TournamentSession $session, UploadedFile $file): array
+    {
+        $errors = [];
         $questionsPerTourMap = $this->getTournamentStructure($session);
         $toursCount = count($questionsPerTourMap);
 
@@ -253,7 +273,10 @@ class SessionResultUploadService
         }
 
         // Save results (not submitted yet)
-        $this->saveResults($sessionTeamsById, $parsedResults);
+        $removedQuestions = $session->getTournament()->getRemovedQuestions();
+        foreach ($parsedResults as $teamId => $uploadedAnswers) {
+            $this->saveTeamResults($sessionTeamsById[$teamId], $uploadedAnswers, $removedQuestions);
+        }
 
         return [];
     }
@@ -358,49 +381,52 @@ class SessionResultUploadService
     /**
      * Updates the stored answers in place, so that the decisions of the jury and the appeals survive.
      *
-     * @param array<int, TournamentSessionTeam> $sessionTeamsById
-     * @param array<int, array<int, array{isCorrect: bool, disputeText: ?string}>> $parsedResults
+     * @param array<int, array{isCorrect: bool, disputeText: ?string}> $uploadedAnswers
+     * @param list<int> $removedQuestions
      */
-    private function saveResults(array $sessionTeamsById, array $parsedResults): void
-    {
-        foreach ($parsedResults as $teamId => $uploadedAnswers) {
-            $sessionTeam = $sessionTeamsById[$teamId];
-            $sessionTeam->setResultsSubmitted(false);
+    private function saveTeamResults(
+        TournamentSessionTeam $sessionTeam,
+        array $uploadedAnswers,
+        array $removedQuestions,
+    ): void {
+        $sessionTeam->setResultsSubmitted(false);
 
-            $existingAnswers = [];
-            foreach ($sessionTeam->getAnswers()->toArray() as $answer) {
-                if (isset($uploadedAnswers[$answer->getQuestionNumber()])) {
-                    $existingAnswers[$answer->getQuestionNumber()] = $answer;
-                } else {
-                    // The tournament has got fewer questions since the previous upload.
-                    $sessionTeam->getAnswers()->removeElement($answer);
-                    $this->em->remove($answer);
-                }
+        $existingAnswers = [];
+        foreach ($sessionTeam->getAnswers()->toArray() as $answer) {
+            if (isset($uploadedAnswers[$answer->getQuestionNumber()])) {
+                $existingAnswers[$answer->getQuestionNumber()] = $answer;
+            } else {
+                // The tournament has got fewer questions since the previous upload.
+                $sessionTeam->getAnswers()->removeElement($answer);
+                $this->em->remove($answer);
+            }
+        }
+
+        foreach ($uploadedAnswers as $questionNumber => $uploaded) {
+            $answer = $existingAnswers[$questionNumber] ?? null;
+
+            if ($answer === null) {
+                $answer = new TournamentSessionTeamAnswer();
+                $answer->setTournamentSessionTeam($sessionTeam);
+                $answer->setQuestionNumber($questionNumber);
+                $sessionTeam->getAnswers()->add($answer);
+                $this->em->persist($answer);
             }
 
-            foreach ($uploadedAnswers as $questionNumber => $uploaded) {
-                $answer = $existingAnswers[$questionNumber] ?? null;
-
-                if ($answer === null) {
-                    $answer = new TournamentSessionTeamAnswer();
-                    $answer->setTournamentSessionTeam($sessionTeam);
-                    $answer->setQuestionNumber($questionNumber);
-                    $sessionTeam->getAnswers()->add($answer);
-                    $this->em->persist($answer);
-                } elseif ($this->keepsDispute($answer, $uploaded)) {
-                    continue;
-                }
-
+            if (!$this->keepsDispute($answer, $uploaded)) {
                 $answer->setIsCorrect($uploaded['isCorrect']);
                 $answer->setDisputeText($uploaded['disputeText']);
                 $answer->setDisputeStatus($uploaded['disputeText'] === null ? null : DisputeStatus::Created);
                 $answer->setDisputeComment(null);
             }
 
-            $sessionTeam->recalculateScore();
+            if ($answer->isQuestionRemoved() || in_array($questionNumber, $removedQuestions, true)) {
+                $answer->setIsQuestionRemoved(true);
+                $answer->setIsCorrect(false);
+            }
         }
 
-        $this->em->flush();
+        $sessionTeam->recalculateScore();
     }
 
     /**

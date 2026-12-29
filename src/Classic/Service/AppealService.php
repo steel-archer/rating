@@ -16,6 +16,7 @@ use App\Classic\Enum\TournamentFormat;
 use App\Classic\Repository\AppealRepository;
 use App\Classic\Repository\TournamentSessionTeamRepository;
 use App\Classic\Service\Cache\CacheInvalidator;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Psr\Cache\InvalidArgumentException;
@@ -103,21 +104,15 @@ class AppealService
         $appeal->setVerdict($verdict);
 
         $answer = $appeal->getTournamentSessionTeamAnswer();
-        $tournamentId = $answer->getTournamentSessionTeam()
+        $tournament = $answer->getTournamentSessionTeam()
             ->getTournamentSession()
-            ->getTournament()
-            ->getId();
+            ->getTournament();
+        $tournamentId = $tournament->getId();
 
         if ($appeal->getType() === AppealType::Accept) {
-            // A removed question gives no point, even when the answer to it is accepted.
-            $answer->setIsCorrect(!$answer->isQuestionRemoved());
-            $this->em->flush();
-            $sessionTeamId = $answer->getTournamentSessionTeam()->getId();
-            $this->recalculateScore($sessionTeamId);
+            $this->acceptAnswer($tournament, $answer);
         } else {
-            $this->em->flush();
-            $this->sessionTeamRepository->markQuestionRemoved($tournamentId, $answer->getQuestionNumber());
-            $this->recalculateAllScores($tournamentId);
+            $this->removeQuestion($tournament, $answer->getQuestionNumber());
         }
 
         $freshTournament = $this->em->getRepository(Tournament::class)->find($tournamentId);
@@ -145,6 +140,36 @@ class AppealService
                 ->getTournamentSession()
                 ->getTournament(),
         );
+    }
+
+    private function acceptAnswer(Tournament $tournament, TournamentSessionTeamAnswer $answer): void
+    {
+        $this->em->wrapInTransaction(function () use ($tournament, $answer): void {
+            // Another jury member may be removing the question right now.
+            $this->em->refresh($tournament, LockMode::PESSIMISTIC_WRITE);
+            $this->em->refresh($answer);
+
+            // A removed question gives no point, even when the answer to it is accepted.
+            $answer->setIsCorrect(!$answer->isQuestionRemoved());
+            $this->em->flush();
+            $this->recalculateScore($answer->getTournamentSessionTeam()->getId());
+        });
+    }
+
+    /**
+     * Marks the answers already uploaded and stores the question for the uploads still to come.
+     */
+    private function removeQuestion(Tournament $tournament, int $questionNumber): void
+    {
+        $this->em->wrapInTransaction(function () use ($tournament, $questionNumber): void {
+            // An upload locks the tournament too: its answers are either marked here or uploaded as removed.
+            $this->em->refresh($tournament, LockMode::PESSIMISTIC_WRITE);
+            $tournament->addRemovedQuestion($questionNumber);
+            $this->em->flush();
+
+            $this->sessionTeamRepository->markQuestionRemoved($tournament->getId(), $questionNumber);
+            $this->recalculateAllScores($tournament->getId());
+        });
     }
 
     private function recalculateScore(int $sessionTeamId): void

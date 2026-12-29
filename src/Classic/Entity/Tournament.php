@@ -60,6 +60,10 @@ class Tournament
     #[ORM\Column(nullable: true)]
     private ?array $questionsPerTourMap = null;
 
+    /** @var list<int>|null numbers of the questions removed by accepted appeals */
+    #[ORM\Column(nullable: true)]
+    private ?array $removedQuestions = null;
+
     #[ORM\Column(nullable: true)]
     private ?float $difficulty = null;
 
@@ -303,6 +307,23 @@ class Tournament
     public function setQuestionsPerTourMap(?array $questionsPerTourMap): static
     {
         $this->questionsPerTourMap = $questionsPerTourMap;
+
+        return $this;
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function getRemovedQuestions(): array
+    {
+        return $this->removedQuestions ?? [];
+    }
+
+    public function addRemovedQuestion(int $questionNumber): static
+    {
+        $questions = array_unique([...$this->getRemovedQuestions(), $questionNumber]);
+        sort($questions);
+        $this->removedQuestions = $questions;
 
         return $this;
     }

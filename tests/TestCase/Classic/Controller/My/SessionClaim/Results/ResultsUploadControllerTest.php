@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\TestCase\Classic\Controller\My\SessionClaim\Results;
 
 use App\Classic\Entity\Appeal;
+use App\Classic\Entity\Tournament;
 use App\Classic\Entity\TournamentSession;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamAnswer;
@@ -272,6 +273,64 @@ class ResultsUploadControllerTest extends WebTestCase
                 $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
                 static::assertNotEmpty($body['errors']);
                 static::assertStringContainsString('results.error.incomplete_results', $body['errors'][0]);
+            },
+        ];
+
+        yield 'uploaded answers to a removed question give no point' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                foreach (self::findReuploadedTeam($objects)->getAnswers() as $answer) {
+                    self::getEntityManager()->remove($answer);
+                }
+                self::getEntityManager()->find(Tournament::class, $objects['tournament_reupload']->getId())
+                    ->addRemovedQuestion(1)
+                    ->addRemovedQuestion(5)
+                    ->addRemovedQuestion(7);
+                self::getEntityManager()->flush();
+
+                return self::buildReuploadXlsx($objects, [2 => 1, 7 => 0]);
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                $sessionTeam = self::findReuploadedTeam($objects);
+                $removed = [];
+                $correct = [];
+                foreach ($sessionTeam->getAnswers() as $answer) {
+                    if ($answer->isQuestionRemoved()) {
+                        $removed[] = $answer->getQuestionNumber();
+                    }
+                    if ($answer->isCorrect()) {
+                        $correct[] = $answer->getQuestionNumber();
+                    }
+                }
+                sort($removed);
+
+                static::assertCount(12, $sessionTeam->getAnswers());
+                static::assertSame([1, 5, 7], $removed);
+                static::assertSame([2], $correct);
+                static::assertSame(1, $sessionTeam->getScore());
+            },
+        ];
+
+        yield 'reupload gives no point for a question removed before' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                // An accepted disputed answer and a plain one, both without a point since the removal.
+                foreach ([2, 8] as $question) {
+                    $objects['answer_reupload_' . $question]->setIsQuestionRemoved(true)->setIsCorrect(false);
+                }
+                self::getEntityManager()->flush();
+
+                return self::buildReuploadXlsx($objects, [2 => 1, 8 => 1]);
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+                static::assertSame(2, self::findReuploadedTeam($objects)->getScore());
             },
         ];
 
