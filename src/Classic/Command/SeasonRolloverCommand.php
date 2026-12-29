@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Classic\Command;
 
 use App\Classic\DTO\Response\Rollover\RolloverResultDTO;
+use App\Classic\DTO\Response\Rollover\RolloverSkippedPlayerDTO;
 use App\Classic\DTO\Response\Rollover\RolloverTeamResultDTO;
 use App\Classic\Service\SeasonRolloverService;
 use App\Common\Entity\Season;
@@ -191,8 +192,27 @@ final class SeasonRolloverCommand extends Command
             ['Teams transferred' => (string) $result->transferredTeamCount()],
             ['Teams skipped (no eligible players)' => (string) $result->skippedTeamCount],
             ['Players transferred' => (string) $result->transferredPlayerCount()],
+            ['Players skipped (already in another team)' => (string) count($result->skippedPlayers)],
             ['Captaincies reassigned' => (string) $result->reassignedCaptaincyCount()],
         );
+
+        if ($result->skippedPlayers !== []) {
+            $io->warning(
+                count($result->skippedPlayers)
+                . ' player(s) have already joined another team in the next season and are not carried over.',
+            );
+            $io->table(
+                ['Player', 'Team', 'Team in the next season'],
+                array_map(
+                    static fn(RolloverSkippedPlayerDTO $player): array => [
+                        $player->playerName,
+                        $player->teamName,
+                        $player->newTeamName,
+                    ],
+                    $result->skippedPlayers,
+                ),
+            );
+        }
 
         if ($result->reassignedCaptaincyCount() > 0) {
             $io->warning(
