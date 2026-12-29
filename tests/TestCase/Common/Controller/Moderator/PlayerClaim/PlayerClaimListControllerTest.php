@@ -103,7 +103,7 @@ class PlayerClaimListControllerTest extends WebTestCase
             'loginAs' => 'user_admin',
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
-                static::assertStringContainsString('Схожі гравці без акаунта', $crawler->filter('table tbody')->text());
+                static::assertStringContainsString('Схожі гравці:', $crawler->filter('table tbody')->text());
                 $playerId = (string) $objects['player_duplicate_free']->getId();
                 $linkButtons = $crawler->filter('button[data-player-claim-approve][data-player-id]');
                 static::assertCount(1, $linkButtons);
@@ -159,13 +159,82 @@ class PlayerClaimListControllerTest extends WebTestCase
             },
         ];
 
+        yield 'similar player with an account is listed first as taken and has no link button' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/tournaments.yaml',
+                'Entity/users.yaml',
+                'Entity/player_claims_similarity.yaml',
+            ],
+            'loginAs' => 'user_admin',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $claimId = (string) $objects['player_claim_sim_typo']->getId();
+                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $claimId))->first()->closest('tr');
+                static::assertNotNull($row);
+                $text = $row->text();
+                // The exact match that already has an account goes first, then the typo match without one.
+                static::assertStringContainsString('вже має акаунт', $text);
+                static::assertLessThan(strpos($text, 'Адамус Тетяна'), strpos($text, 'Адамс Тетяна'));
+                // Only the player without an account can be linked.
+                $linkButtons = $row->filter('button[data-player-id]');
+                static::assertCount(1, $linkButtons);
+                static::assertSame((string) $objects['player_sim_free']->getId(), $linkButtons->attr('data-player-id'));
+            },
+        ];
+
+        yield 'claim with swapped last and first names finds the player' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/tournaments.yaml',
+                'Entity/users.yaml',
+                'Entity/player_claims_similarity.yaml',
+            ],
+            'loginAs' => 'user_admin',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $claimId = (string) $objects['player_claim_sim_swapped']->getId();
+                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $claimId))->first()->closest('tr');
+                static::assertNotNull($row);
+                $linkButtons = $row->filter('button[data-player-id]');
+                static::assertCount(1, $linkButtons);
+                static::assertSame((string) $objects['player_sim_swapped']->getId(), $linkButtons->attr('data-player-id'));
+                static::assertStringContainsString('Мельник Оксана', $linkButtons->text());
+            },
+        ];
+
+        yield 'pending claims of different users about the same person point at each other' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/tournaments.yaml',
+                'Entity/users.yaml',
+                'Entity/player_claims_similarity.yaml',
+            ],
+            'loginAs' => 'user_admin',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                $firstId = (string) $objects['player_claim_sim_twin_first']->getId();
+                $row = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $firstId))->first()->closest('tr');
+                static::assertNotNull($row);
+                static::assertStringContainsString('Схожі заявки:', $row->text());
+                static::assertStringContainsString('Шевчено Остап (sim_twin_second@example.com)', $row->text());
+                static::assertStringNotContainsString('sim_twin_first@example.com)', $row->filter('small.hint')->last()->text());
+
+                // A claim without look-alikes among the others shows no such hint.
+                $typoId = (string) $objects['player_claim_sim_typo']->getId();
+                $typoRow = $crawler->filter(sprintf('button[data-player-claim-approve="%s"]', $typoId))->first()->closest('tr');
+                static::assertNotNull($typoRow);
+                static::assertStringNotContainsString('Схожі заявки:', $typoRow->text());
+            },
+        ];
+
         yield 'new claim without matching free player shows no link buttons' => [
             'fixtures' => $claimFixtures,
             'loginAs' => 'user_admin',
             'expectedStatus' => 200,
             'afterCallback' => static function (Crawler $crawler, array $objects) {
                 static::assertCount(0, $crawler->filter('button[data-player-id]'));
-                static::assertStringNotContainsString('Схожі гравці без акаунта', $crawler->filter('table tbody')->text());
+                static::assertStringNotContainsString('Схожі гравці:', $crawler->filter('table tbody')->text());
             },
         ];
 

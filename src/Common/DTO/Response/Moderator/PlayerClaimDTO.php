@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Common\DTO\Response\Moderator;
 
+use App\Common\DTO\Response\Player\SimilarPlayerDTO;
+
 final readonly class PlayerClaimDTO
 {
     public function __construct(
@@ -21,8 +23,10 @@ final readonly class PlayerClaimDTO
         public bool $townIsNew,
         public ?string $countryName,
         public ?int $countryId,
-        /** @var list<PlayerClaimDuplicateDTO> */
-        public array $duplicates = [],
+        /** @var list<SimilarPlayerDTO> */
+        public array $similarPlayers = [],
+        /** @var list<SimilarClaimDTO> */
+        public array $similarClaims = [],
     ) {
     }
 }

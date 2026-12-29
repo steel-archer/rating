@@ -1,0 +1,80 @@
+App\Common\Entity\Player:
+    player_sim_free:
+        lastName: 'Адамус'
+        firstName: 'Тетяна'
+        patronymic: null
+        town: '@town_kyiv'
+    player_sim_claimed:
+        lastName: 'Адамс'
+        firstName: 'Тетяна'
+        patronymic: null
+        town: null
+    player_sim_swapped:
+        lastName: 'Мельник'
+        firstName: 'Оксана'
+        patronymic: null
+        town: null
+App\Common\Entity\User:
+    user_sim_owner:
+        email: 'sim_owner@example.com'
+        googleId: 'google_sim_owner'
+        roles: []
+        player: '@player_sim_claimed'
+    user_sim_typo:
+        email: 'sim_typo@example.com'
+        googleId: 'google_sim_typo'
+        roles: []
+        player: null
+    user_sim_swapped:
+        email: 'sim_swapped@example.com'
+        googleId: 'google_sim_swapped'
+        roles: []
+        player: null
+    user_sim_twin_first:
+        email: 'sim_twin_first@example.com'
+        googleId: 'google_sim_twin_first'
+        roles: []
+        player: null
+    user_sim_twin_second:
+        email: 'sim_twin_second@example.com'
+        googleId: 'google_sim_twin_second'
+        roles: []
+        player: null
+App\Common\Entity\PlayerClaim:
+    player_claim_sim_typo:
+        user: '@user_sim_typo'
+        player: null
+        lastName: 'Адамс'
+        firstName: 'Тетяна'
+        patronymic: 'Адамівна'
+        town: null
+        townName: 'Запоріжжя'
+        country: null
+        status: 'pending'
+    player_claim_sim_swapped:
+        user: '@user_sim_swapped'
+        player: null
+        lastName: 'Оксана'
+        firstName: 'Мельник'
+        patronymic: null
+        town: null
+        country: null
+        status: 'pending'
+    player_claim_sim_twin_first:
+        user: '@user_sim_twin_first'
+        player: null
+        lastName: 'Шевченко'
+        firstName: 'Остап'
+        patronymic: null
+        town: null
+        country: null
+        status: 'pending'
+    player_claim_sim_twin_second:
+        user: '@user_sim_twin_second'
+        player: null
+        lastName: 'Шевчено'
+        firstName: 'Остап'
+        patronymic: null
+        town: null
+        country: null
+        status: 'pending'

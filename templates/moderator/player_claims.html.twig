@@ -61,11 +61,19 @@
                                        maxlength="255"
                                        placeholder="{{ 'player.patronymic'|trans }}"
                                        value="{{ claim.patronymic ?? '' }}">
-                                {% if claim.duplicates is not empty %}
+                                {% if claim.similarPlayers is not empty %}
                                     <small class="hint">
-                                        {{ 'moderator.player_claim_duplicates'|trans }}
-                                        {% for duplicate in claim.duplicates %}
-                                            {{ include('_player_link.html.twig', {playerId: duplicate.id, playerName: duplicate.fullName, hasUser: false}, with_context: false) }}{% if duplicate.townName %} ({{ duplicate.townName }}){% endif %}{% if not loop.last %}, {% endif %}
+                                        {{ 'moderator.player_claim_similar'|trans }}
+                                        {% for similar in claim.similarPlayers %}
+                                            {{ include('_player_link.html.twig', {playerId: similar.id, playerName: similar.fullName, hasUser: similar.hasUser}, with_context: false) }}{% if similar.townName %} ({{ similar.townName }}){% endif %}{% if similar.hasUser %} — {{ 'moderator.player_claim_has_account'|trans }}{% endif %}{% if not loop.last %}, {% endif %}
+                                        {% endfor %}
+                                    </small>
+                                {% endif %}
+                                {% if claim.similarClaims is not empty %}
+                                    <small class="hint">
+                                        {{ 'moderator.player_claim_similar_claims'|trans }}
+                                        {% for similarClaim in claim.similarClaims %}
+                                            {{ similarClaim.fullName }} ({{ similarClaim.userEmail }}){% if not loop.last %}, {% endif %}
                                         {% endfor %}
                                     </small>
                                 {% endif %}
@@ -108,8 +116,10 @@
                         </td>
                         <td class="claim-actions">
                             <button type="button" class="btn btn-approve" data-player-claim-approve="{{ claim.id }}">{{ 'moderator.approve'|trans }}</button>
-                            {% for duplicate in claim.duplicates %}
-                                <button type="button" class="btn btn-approve" data-player-claim-approve="{{ claim.id }}" data-player-id="{{ duplicate.id }}">{{ 'moderator.approve_link_player'|trans({'%name%': duplicate.fullName}) }}</button>
+                            {% for similar in claim.similarPlayers %}
+                                {% if not similar.hasUser %}
+                                    <button type="button" class="btn btn-approve" data-player-claim-approve="{{ claim.id }}" data-player-id="{{ similar.id }}">{{ 'moderator.approve_link_player'|trans({'%name%': similar.fullName}) }}</button>
+                                {% endif %}
                             {% endfor %}
                             <button type="button" class="btn btn-reject" data-player-claim-reject="{{ claim.id }}">{{ 'moderator.reject'|trans }}</button>
                         </td>

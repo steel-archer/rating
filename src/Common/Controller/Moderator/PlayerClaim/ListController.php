@@ -7,7 +7,7 @@ namespace App\Common\Controller\Moderator\PlayerClaim;
 use App\Common\DTO\Response\Moderator\PlayerClaimDTO;
 use App\Common\Mapping\Mapper;
 use App\Common\Repository\PlayerClaimRepository;
-use App\Common\Repository\PlayerRepository;
+use App\Common\Service\PlayerSimilarityFinder;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -17,7 +17,7 @@ class ListController extends AbstractController
 {
     public function __invoke(
         PlayerClaimRepository $claimRepository,
-        PlayerRepository $playerRepository,
+        PlayerSimilarityFinder $similarityFinder,
         Mapper $mapper,
     ): Response {
         $claims = $claimRepository->findPending();
@@ -26,7 +26,10 @@ class ListController extends AbstractController
             'claims' => $mapper->mapMultiple(
                 $claims,
                 PlayerClaimDTO::class,
-                ['duplicates' => $playerRepository->findFreeDuplicatesForClaims($claims)],
+                [
+                    'similarPlayers' => $similarityFinder->findForClaims($claims),
+                    'similarClaims' => $similarityFinder->findSimilarClaims($claims),
+                ],
             ),
         ]);
     }
