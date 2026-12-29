@@ -440,6 +440,45 @@ class TournamentControllerTest extends WebTestCase
             },
         ];
 
+        yield 'hand-typed town of an official with another apostrophe is the existing town' => [
+            'fixtures' => [...$fixtures, 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_creator',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/my/tournaments/' . $objects['tournament_draft']->getId(),
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode([
+                    'name' => 'Мій чернетковий турнір',
+                    'startedAt' => null,
+                    'endedAt' => null,
+                    'toursCount' => null,
+                    'questionsPerTour' => null, 'customQuestionsPerTour' => false, 'questionsPerTourMap' => null,
+                    'difficulty' => null,
+                    'organizers' => [],
+                    'editors' => [[
+                        'id' => null,
+                        'lastName' => "Знам\u{02BC}янський",
+                        'firstName' => 'Остап',
+                        'patronymic' => null,
+                        'townId' => null,
+                        'townName' => "Кам\u{2019}янець-Подільський",
+                        'countryId' => $objects['country_ukraine']->getId(),
+                    ]],
+                    'gameJury' => [],
+                    'appealJury' => [],
+                ], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client, array $objects) {
+                $player = static::getContainer()->get('doctrine')
+                    ->getRepository(Player::class)
+                    ->findOneBy(['lastName' => "Знам'янський"]);
+                static::assertSame($objects['town_ascii_apostrophe']->getId(), $player?->getTown()?->getId());
+            },
+        ];
+
         yield 'update rejects a new player without last name' => [
             'fixtures' => $fixtures,
             'loginAs' => 'user_creator',

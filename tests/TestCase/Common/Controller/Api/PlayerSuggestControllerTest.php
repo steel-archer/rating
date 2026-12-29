@@ -66,6 +66,17 @@ class PlayerSuggestControllerTest extends WebTestCase
             },
         ];
 
+        yield 'the kind of apostrophe does not matter' => [
+            'uri' => '/api/players/suggest?q=' . rawurlencode("Лук\u{2019}ян"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_regular',
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertSame(["Лук'яненко Дар'я Валер'янівна"], array_column($data, 'name'));
+            },
+        ];
+
         yield 'suggest returns empty for no match' => [
             'uri' => '/api/players/suggest?q=xyz',
             'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],

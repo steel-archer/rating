@@ -32,6 +32,7 @@ use App\Common\Entity\Town;
 use App\Common\Entity\Venue;
 use App\Common\Entity\VenueRepresentative;
 use App\Common\Enum\CacheTag;
+use App\Common\Helper\NameNormalizer;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Cache\InvalidArgumentException;
@@ -155,14 +156,16 @@ final class ImportWriter
      */
     private function applyName(Player $player, PlannedPlayerDTO $planned, bool $isNew = false): bool
     {
-        $name = $planned->name;
+        $lastName = NameNormalizer::normalizeApostrophes($planned->name->lastName) ?? '';
+        $firstName = NameNormalizer::normalizeApostrophes($planned->name->firstName) ?? '';
+        $patronymic = NameNormalizer::normalizeApostrophes($planned->name->patronymic);
         $changed = $isNew
-            || $player->getLastName() !== $name->lastName
-            || $player->getFirstName() !== $name->firstName
-            || $player->getPatronymic() !== $name->patronymic;
-        $player->setLastName($name->lastName);
-        $player->setFirstName($name->firstName);
-        $player->setPatronymic($name->patronymic);
+            || $player->getLastName() !== $lastName
+            || $player->getFirstName() !== $firstName
+            || $player->getPatronymic() !== $patronymic;
+        $player->setLastName($lastName);
+        $player->setFirstName($firstName);
+        $player->setPatronymic($patronymic);
 
         return $changed;
     }
@@ -545,7 +548,13 @@ final class ImportWriter
 
     private function findTown(?string $name): ?Town
     {
-        return $name === null ? null : $this->em->getRepository(Town::class)->findOneBy(['name' => $name]);
+        if ($name === null) {
+            return null;
+        }
+        $towns = $this->em->getRepository(Town::class);
+
+        return $towns->findOneBy(['name' => $name])
+            ?? $towns->findOneBy(['name' => NameNormalizer::normalizeApostrophes($name)]);
     }
 
     /**

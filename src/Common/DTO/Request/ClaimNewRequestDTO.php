@@ -35,6 +35,10 @@ final readonly class ClaimNewRequestDTO implements HasContactFields
     #[UkrainianName]
     public ?string $patronymic;
 
+    #[Assert\Length(max: 255)]
+    #[UkrainianTownName]
+    public ?string $townName;
+
     public function __construct(
         string $firstName = '',
         string $lastName = '',
@@ -43,9 +47,7 @@ final readonly class ClaimNewRequestDTO implements HasContactFields
         #[Assert\Positive]
         public ?int $townId = null,
 
-        #[Assert\Length(max: 255)]
-        #[UkrainianTownName]
-        public ?string $townName = null,
+        ?string $townName = null,
 
         #[Assert\Positive]
         public ?int $countryId = null,
@@ -60,6 +62,7 @@ final readonly class ClaimNewRequestDTO implements HasContactFields
         $this->firstName = NameNormalizer::normalizeApostrophes($firstName) ?? '';
         $this->lastName = NameNormalizer::normalizeApostrophes($lastName) ?? '';
         $this->patronymic = NameNormalizer::normalizeApostrophes($patronymic);
+        $this->townName = NameNormalizer::normalizeApostrophes($townName);
 
         $this->telegram = $telegram;
         $this->facebook = $facebook;

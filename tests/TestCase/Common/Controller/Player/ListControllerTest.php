@@ -169,6 +169,42 @@ class ListControllerTest extends WebTestCase
             },
         ];
 
+        yield 'last name is found with any apostrophe' => [
+            'method' => 'GET',
+            'uri' => '/players/list?lastName=' . rawurlencode("Лук\u{02BC}ян"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_with_player',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table tbody tr'));
+                static::assertStringContainsString("Лук'яненко", $crawler->filter('table tbody')->text());
+            },
+        ];
+
+        yield 'first name is found with any apostrophe' => [
+            'method' => 'GET',
+            'uri' => '/players/list?firstName=' . rawurlencode("Дем'ян"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_with_player',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table tbody tr'));
+                static::assertStringContainsString("Демʼян", $crawler->filter('table tbody')->text());
+            },
+        ];
+
+        yield 'patronymic is found with any apostrophe' => [
+            'method' => 'GET',
+            'uri' => '/players/list?patronymic=' . rawurlencode("В\u{2019}ячесл"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_with_player',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table tbody tr'));
+                static::assertStringContainsString("Вʼячеславович", $crawler->filter('table tbody')->text());
+            },
+        ];
+
         yield 'POST not allowed' => [
             'method' => 'POST',
             'uri' => '/players/list',

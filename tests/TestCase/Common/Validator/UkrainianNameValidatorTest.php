@@ -39,7 +39,10 @@ class UkrainianNameValidatorTest extends ConstraintValidatorTestCase
         yield 'ascii apostrophe' => ["Ап\u{0027}строфенко"];
         yield 'modifier letter apostrophe' => ["Ап\u{02BC}строфенко"];
         yield 'right single quotation mark' => ["Ап\u{2019}строфенко"];
+        yield 'left single quotation mark' => ["Ап\u{2018}строфенко"];
         yield 'grave accent' => ["Ап\u{0060}строфенко"];
+        yield 'acute accent' => ["Ап\u{00B4}строфенко"];
+        yield 'modifier letter vertical line' => ["Ап\u{02C8}строфенко"];
         yield 'apostrophe mid-name' => ["В\u{02BC}ячеслав"];
     }
 

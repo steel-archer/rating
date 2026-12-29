@@ -27,10 +27,12 @@ final readonly class PlayerClaimApproveRequestDTO
     #[UkrainianName]
     public ?string $firstName;
 
+    #[Assert\Length(max: 255)]
+    #[UkrainianTownName]
+    public ?string $townName;
+
     public function __construct(
-        #[Assert\Length(max: 255)]
-        #[UkrainianTownName]
-        public ?string $townName = null,
+        ?string $townName = null,
         ?string $patronymic = null,
         /**
          * Existing player without an account to link a "new player" claim to
@@ -46,5 +48,6 @@ final readonly class PlayerClaimApproveRequestDTO
         $this->patronymic = NameNormalizer::normalizeApostrophes($patronymic);
         $this->lastName = NameNormalizer::normalizeApostrophes($lastName);
         $this->firstName = NameNormalizer::normalizeApostrophes($firstName);
+        $this->townName = NameNormalizer::normalizeApostrophes($townName);
     }
 }

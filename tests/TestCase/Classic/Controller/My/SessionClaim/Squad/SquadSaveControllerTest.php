@@ -173,6 +173,34 @@ class SquadSaveControllerTest extends WebTestCase
             },
         ];
 
+        yield 'hand-typed town with another apostrophe is the existing town' => [
+            'fixtures' => [...self::FIXTURES, 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_squad_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_squad_approved']->getId() . '/squad',
+            'payload' => static fn(array $objects) => [
+                'teamName' => 'Ще команда 4',
+                'townId' => $objects['town_kyiv']->getId(),
+                'players' => [
+                    [
+                        'id' => null,
+                        'lastName' => "Знам\u{02BC}янський",
+                        'firstName' => 'Новий',
+                        'patronymic' => null,
+                        'townName' => "Кам\u{2019}янець-Подільський",
+                        'countryId' => $objects['country_ukraine']->getId(),
+                    ],
+                ],
+                'captainIndex' => 0,
+            ],
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                $player = static::getContainer()->get('doctrine')->getRepository(Player::class)
+                    ->findOneBy(['lastName' => "Знам'янський"]);
+                static::assertInstanceOf(Player::class, $player);
+                static::assertSame($objects['town_ascii_apostrophe']->getId(), $player->getTown()?->getId());
+            },
+        ];
+
         yield 'error: new player with town but no country' => [
             'fixtures' => self::FIXTURES,
             'loginAs' => 'user_squad_rep',

@@ -26,7 +26,7 @@ class NameSimilarityTest extends TestCase
         yield 'case is ignored' => ['сергій', 'СЕРГІЙ', true];
         yield 'two edits in a six letter name' => ['Сергї', 'Сергій', true];
         yield 'one replaced letter' => ['Шевлякоф', 'Шевляков', true];
-        yield 'apostrophe and hyphen are ignored' => ['Дзюбʼяк', 'Дзюбяк', true];
+        yield 'apostrophe and hyphen are ignored' => ["Дзюб'як", 'Дзюбяк', true];
         yield 'different names' => ['Сергій', 'Олександр', false];
         yield 'too many edits' => ['Андрій', 'Андрюхін', false];
         yield 'short names must match exactly' => ['Ян', 'Іл', false];

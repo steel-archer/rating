@@ -154,6 +154,18 @@ class ListControllerTest extends WebTestCase
             },
         ];
 
+        yield 'name is found with any apostrophe' => [
+            'method' => 'GET',
+            'uri' => '/teams/list?name=' . rawurlencode("П'ят"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_with_player',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table tbody tr'));
+                static::assertStringContainsString("П’ятниця", $crawler->filter('table tbody')->text());
+            },
+        ];
+
         yield 'POST not allowed' => [
             'method' => 'POST',
             'uri' => '/teams/list',

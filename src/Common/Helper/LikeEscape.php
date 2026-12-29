@@ -16,8 +16,14 @@ final class LikeEscape
         return self::escape($value) . '%';
     }
 
+    /**
+     * An apostrophe becomes the wildcard for one character, so a name is found whichever
+     * apostrophe it is typed and stored with: MySQL compares all of them as different characters.
+     */
     private static function escape(string $value): string
     {
-        return addcslashes($value, '%_\\');
+        $escaped = NameNormalizer::normalizeApostrophes(addcslashes($value, '%_\\')) ?? '';
+
+        return str_replace(NameNormalizer::CANONICAL_APOSTROPHE, '_', $escaped);
     }
 }

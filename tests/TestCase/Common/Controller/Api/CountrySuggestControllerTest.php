@@ -77,6 +77,17 @@ class CountrySuggestControllerTest extends WebTestCase
             },
         ];
 
+        yield 'the kind of apostrophe does not matter' => [
+            'uri' => '/api/countries/suggest?q=' . rawurlencode("д'Ів"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_with_player',
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertSame(["Кот-д’Івуар"], array_column($data, 'name'));
+            },
+        ];
+
         yield 'suggest returns empty for no match' => [
             'uri' => '/api/countries/suggest?q=xyz',
             'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],

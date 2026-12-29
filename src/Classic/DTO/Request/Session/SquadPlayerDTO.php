@@ -31,6 +31,10 @@ final readonly class SquadPlayerDTO
     #[UkrainianName]
     public ?string $patronymic;
 
+    #[Assert\Length(max: 255)]
+    #[UkrainianTownName]
+    public ?string $townName;
+
     public function __construct(
         #[Assert\Positive]
         public ?int $id = null,
@@ -39,14 +43,13 @@ final readonly class SquadPlayerDTO
         ?string $patronymic = null,
         #[Assert\Positive]
         public ?int $townId = null,
-        #[Assert\Length(max: 255)]
-        #[UkrainianTownName]
-        public ?string $townName = null,
+        ?string $townName = null,
         #[Assert\Positive]
         public ?int $countryId = null,
     ) {
         $this->lastName = NameNormalizer::normalizeApostrophes($lastName);
         $this->firstName = NameNormalizer::normalizeApostrophes($firstName);
         $this->patronymic = NameNormalizer::normalizeApostrophes($patronymic);
+        $this->townName = NameNormalizer::normalizeApostrophes($townName);
     }
 }
