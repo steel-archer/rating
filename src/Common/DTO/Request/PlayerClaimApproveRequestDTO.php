@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Common\DTO\Request;
 
+use App\Common\Enum\PlayerClaimField;
 use App\Common\Helper\NameNormalizer;
 use App\Common\Validator\UkrainianName;
 use App\Common\Validator\UkrainianTownName;
@@ -44,10 +45,26 @@ final readonly class PlayerClaimApproveRequestDTO
         ?string $firstName = null,
         #[Assert\Positive]
         public ?int $countryId = null,
+        /**
+         * Values of {@see PlayerClaimField} the moderator accepts for an existing player. Null accepts
+         * everything. Ignored when a new player is created.
+         *
+         * @var list<string>|null
+         */
+        #[Assert\All([new Assert\Choice(callback: [PlayerClaimField::class, 'values'])])]
+        public ?array $applyFields = null,
     ) {
         $this->patronymic = NameNormalizer::normalizeApostrophes($patronymic);
         $this->lastName = NameNormalizer::normalizeApostrophes($lastName);
         $this->firstName = NameNormalizer::normalizeApostrophes($firstName);
         $this->townName = NameNormalizer::normalizeApostrophes($townName);
+    }
+
+    /**
+     * Whether the moderator accepts the field for an existing player.
+     */
+    public function shouldApply(PlayerClaimField $field): bool
+    {
+        return $this->applyFields === null || in_array($field->value, $this->applyFields, true);
     }
 }

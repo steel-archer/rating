@@ -237,6 +237,7 @@ export default {
     "player_claim.terms_accept": "Я приймаю <a href=\"%license_url%\" target=\"_blank\">умови користування сервісом<\/a> і ознайомлений(-а) з <a href=\"%privacy_url%\" target=\"_blank\">політикою конфіденційності<\/a>",
     "player_claim.terms_required": "Необхідно прийняти умови користування сервісом",
     "player_claim.title": "Привʼязка гравця",
+    "player_claim.town_required": "Вкажіть місто: країна змінюється разом із містом",
     "player_claim.your_email": "Ваш email",
     "hosted_session.my_title": "Відіграші, які я веду",
     "hosted_session.my_empty": "Ви не призначені ведучим на жодному схваленому відіграші",

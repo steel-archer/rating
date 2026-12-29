@@ -1,0 +1,111 @@
+App\Common\Entity\Player:
+    player_proposal_all:
+        lastName: 'Адамус'
+        firstName: 'Тетяна'
+        patronymic: null
+        town: '@town_kyiv'
+    player_proposal_partial:
+        lastName: 'Мельничук'
+        firstName: 'Ірина'
+        patronymic: null
+        town: '@town_kyiv'
+    player_proposal_edit:
+        lastName: 'Ковальчук'
+        firstName: 'Ганна'
+        patronymic: null
+        town: '@town_kyiv'
+    player_proposal_unused_town:
+        lastName: 'Лисенко'
+        firstName: 'Марта'
+        patronymic: null
+        town: '@town_kyiv'
+    player_proposal_country_only:
+        lastName: 'Бойчук'
+        firstName: 'Софія'
+        patronymic: null
+        town: '@town_kyiv'
+    player_proposal_legacy:
+        lastName: 'Іваненко'
+        firstName: 'Олег'
+        patronymic: null
+        town: '@town_kyiv'
+App\Common\Entity\User:
+    user_proposal_all:
+        email: 'proposal_all@example.com'
+        googleId: 'google_proposal_all'
+        roles: []
+        player: null
+    user_proposal_partial:
+        email: 'proposal_partial@example.com'
+        googleId: 'google_proposal_partial'
+        roles: []
+        player: null
+    user_proposal_edit:
+        email: 'proposal_edit@example.com'
+        googleId: 'google_proposal_edit'
+        roles: []
+        player: null
+    user_proposal_unused_town:
+        email: 'proposal_unused_town@example.com'
+        googleId: 'google_proposal_unused_town'
+        roles: []
+        player: null
+    user_proposal_country_only:
+        email: 'proposal_country_only@example.com'
+        googleId: 'google_proposal_country_only'
+        roles: []
+        player: null
+    user_proposal_legacy:
+        email: 'proposal_legacy@example.com'
+        googleId: 'google_proposal_legacy'
+        roles: []
+        player: null
+App\Common\Entity\PlayerClaim:
+    player_claim_proposal_all:
+        user: '@user_proposal_all'
+        player: '@player_proposal_all'
+        lastName: 'Адамс'
+        firstName: 'Тетяна'
+        patronymic: 'Адамівна'
+        town: '@town_lviv'
+        status: 'pending'
+    player_claim_proposal_partial:
+        user: '@user_proposal_partial'
+        player: '@player_proposal_partial'
+        lastName: 'Мельник'
+        firstName: 'Ірина'
+        patronymic: 'Петрівна'
+        town: '@town_lviv'
+        status: 'pending'
+    player_claim_proposal_edit:
+        user: '@user_proposal_edit'
+        player: '@player_proposal_edit'
+        lastName: 'Ковальчукк'
+        firstName: 'Ганна'
+        patronymic: null
+        town: null
+        status: 'pending'
+    player_claim_proposal_unused_town:
+        user: '@user_proposal_unused_town'
+        player: '@player_proposal_unused_town'
+        lastName: 'Лисенко'
+        firstName: 'Марта'
+        patronymic: null
+        town: null
+        status: 'pending'
+    player_claim_proposal_country_only:
+        user: '@user_proposal_country_only'
+        player: '@player_proposal_country_only'
+        lastName: 'Бойчук'
+        firstName: 'Софія'
+        patronymic: null
+        town: null
+        status: 'pending'
+    player_claim_proposal_legacy:
+        user: '@user_proposal_legacy'
+        player: '@player_proposal_legacy'
+        lastName: 'Іваненков'
+        firstName: null
+        patronymic: null
+        town: null
+        status: 'pending'

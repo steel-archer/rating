@@ -287,6 +287,7 @@ player_claim:
   terms_accept: 'Я приймаю <a href="%license_url%" target="_blank">умови користування сервісом</a> і ознайомлений(-а) з <a href="%privacy_url%" target="_blank">політикою конфіденційності</a>'
   terms_required: 'Необхідно прийняти умови користування сервісом'
   title: 'Привʼязка гравця'
+  town_required: 'Вкажіть місто: країна змінюється разом із містом'
   your_email: 'Ваш email'
 
 hosted_session:

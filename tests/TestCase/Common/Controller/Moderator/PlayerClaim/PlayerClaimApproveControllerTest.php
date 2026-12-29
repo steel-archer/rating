@@ -7,14 +7,22 @@ namespace App\Tests\TestCase\Common\Controller\Moderator\PlayerClaim;
 use App\Classic\Service\PlayerService;
 use App\Common\Entity\Player;
 use App\Common\Entity\PlayerClaim;
+use App\Common\Entity\User;
 use App\Common\Enum\PlayerClaimStatus;
+use App\Common\Repository\CountryRepository;
+use App\Common\Repository\PlayerClaimRepository;
+use App\Common\Repository\PlayerRepository;
 use App\Common\Repository\TownRepository;
+use App\Common\Repository\UserRepository;
 use App\Common\Service\PlayerClaimService;
 use App\Tests\FixturesTrait;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 class PlayerClaimApproveControllerTest extends WebTestCase
 {
@@ -82,6 +90,64 @@ class PlayerClaimApproveControllerTest extends WebTestCase
         $profile = $playerService->get($playerId);
         static::assertSame('Львів', $profile->townName);
         static::assertSame('Дублікатенко Петро Олегович', $profile->fullName);
+    }
+
+    public function testApprovingCorrectionsRefreshesCachedProfileAndLogsChanges(): void
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $objects = self::loadFixtures([
+            'Entity/base.yaml',
+            'Entity/countries_baltic.yaml',
+            'Entity/tournaments.yaml',
+            'Entity/users.yaml',
+            'Entity/player_claims_proposal.yaml',
+        ]);
+        $client->loginUser($objects['user_admin']);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(static::once())
+            ->method('info')
+            ->with(
+                static::stringContains('Player data changed'),
+                static::callback(static function (array $context) use ($objects): bool {
+                    return $context['playerId'] === $objects['player_proposal_partial']->getId()
+                        && $context['claimId'] === $objects['player_claim_proposal_partial']->getId()
+                        && $context['moderatorId'] === $objects['user_admin']->getId()
+                        && $context['changes'] === [
+                            ['field' => 'lastName', 'old' => 'Мельничук', 'new' => 'Мельник'],
+                        ];
+                }),
+            );
+        // The logger is already built by the kernel, so the service that logs is rebuilt around the mock.
+        $container = static::getContainer();
+        $container->set(PlayerClaimService::class, new PlayerClaimService(
+            $container->get(EntityManagerInterface::class),
+            $container->get(UserRepository::class),
+            $container->get(PlayerRepository::class),
+            $container->get(PlayerClaimRepository::class),
+            $container->get(TownRepository::class),
+            $container->get(CountryRepository::class),
+            $container->get(TagAwareCacheInterface::class),
+            $logger,
+        ));
+
+        $playerService = static::getContainer()->get(PlayerService::class);
+        $playerId = $objects['player_proposal_partial']->getId();
+        // Warm the cache with the old name.
+        static::assertSame('Мельничук Ірина', $playerService->get($playerId)->fullName);
+
+        $client->request(
+            'POST',
+            '/moderator/player-claims/' . $objects['player_claim_proposal_partial']->getId() . '/approve',
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            json_encode(['applyFields' => ['lastName']], JSON_THROW_ON_ERROR),
+        );
+
+        static::assertResponseStatusCodeSame(200);
+        static::assertSame('Мельник Ірина', $playerService->get($playerId)->fullName);
     }
 
     public function testCreatingNewTownRefreshesCachedTownSuggestions(): void
@@ -637,6 +703,155 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             ),
             'expectedStatus' => 302,
             'afterCallback' => static function () {
+            },
+        ];
+
+        $proposalFixtures = [
+            'Entity/base.yaml',
+            'Entity/countries_baltic.yaml',
+            'Entity/tournaments.yaml',
+            'Entity/users.yaml',
+            'Entity/player_claims_proposal.yaml',
+        ];
+        /**
+         * @param string $claimKey fixture key of the claim
+         * @param callable(array<string, object>): array<string, mixed> $body request payload built from fixtures
+         */
+        $approve = static fn(string $claimKey, callable $body): callable => static fn(
+            KernelBrowser $client,
+            array $objects,
+        ) => $client->request(
+            'POST',
+            '/moderator/player-claims/' . $objects[$claimKey]->getId() . '/approve',
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            json_encode($body($objects), JSON_THROW_ON_ERROR),
+        );
+        $playerOf = static fn(string $playerKey, array $objects): Player => static::getContainer()
+            ->get('doctrine')
+            ->getRepository(Player::class)
+            ->find($objects[$playerKey]->getId());
+
+        $userPlayerOf = static fn(string $userKey, array $objects): ?Player => static::getContainer()
+            ->get('doctrine')
+            ->getRepository(User::class)
+            ->find($objects[$userKey]->getId())
+            ?->getPlayer();
+
+        yield 'claim for an existing player applies every proposed value' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve('player_claim_proposal_all', static fn(array $objects): array => []),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf, $userPlayerOf) {
+                $player = $playerOf('player_proposal_all', $objects);
+                static::assertSame('Адамс', $player->getLastName());
+                static::assertSame('Тетяна', $player->getFirstName());
+                static::assertSame('Адамівна', $player->getPatronymic());
+                static::assertSame('Львів', $player->getTown()?->getName());
+                static::assertSame($player->getId(), $userPlayerOf('user_proposal_all', $objects)?->getId());
+            },
+        ];
+
+        yield 'claim for an existing player applies only the accepted fields' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_partial',
+                static fn(array $objects): array => ['applyFields' => ['lastName']],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf, $userPlayerOf) {
+                $player = $playerOf('player_proposal_partial', $objects);
+                static::assertSame('Мельник', $player->getLastName());
+                static::assertNull($player->getPatronymic());
+                static::assertSame('Київ', $player->getTown()?->getName());
+                static::assertSame($player->getId(), $userPlayerOf('user_proposal_partial', $objects)?->getId());
+            },
+        ];
+
+        yield 'moderator edits and a typed town are applied to an existing player' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_edit',
+                static fn(array $objects): array => [
+                    'lastName' => 'Коваль',
+                    'townName' => 'Бучанськ',
+                    'countryId' => $objects['country_ukraine']->getId(),
+                ],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                $player = $playerOf('player_proposal_edit', $objects);
+                static::assertSame('Коваль', $player->getLastName());
+                static::assertSame('Бучанськ', $player->getTown()?->getName());
+                static::assertSame('Україна', $player->getTown()->getCountry()->getName());
+            },
+        ];
+
+        yield 'a typed town the moderator did not accept is not created' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_unused_town',
+                static fn(array $objects): array => [
+                    'townName' => 'Невикористане',
+                    'countryId' => $objects['country_ukraine']->getId(),
+                    'applyFields' => ['lastName'],
+                ],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                $player = $playerOf('player_proposal_unused_town', $objects);
+                static::assertSame('Київ', $player->getTown()?->getName());
+                static::assertNull(static::getContainer()->get(TownRepository::class)->findOneBy(['name' => 'Невикористане']));
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_proposal_unused_town']->getId());
+                static::assertSame(PlayerClaimStatus::Approved, $claim->getStatus());
+            },
+        ];
+
+        yield 'a new country without a town is rejected because the country would be lost' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_country_only',
+                static fn(array $objects): array => ['countryId' => $objects['country_lithuania']->getId()],
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_proposal_country_only']->getId());
+                static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
+                static::assertSame('Київ', $playerOf('player_proposal_country_only', $objects)->getTown()?->getName());
+            },
+        ];
+
+        yield 'claim without a first name does not overwrite the player with a stale copy' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve('player_claim_proposal_legacy', static fn(array $objects): array => []),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($playerOf, $userPlayerOf) {
+                $player = $playerOf('player_proposal_legacy', $objects);
+                static::assertSame('Іваненко', $player->getLastName());
+                static::assertSame('Київ', $player->getTown()?->getName());
+                static::assertSame($player->getId(), $userPlayerOf('user_proposal_legacy', $objects)?->getId());
+            },
+        ];
+
+        yield 'unknown field in applyFields returns 422' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_all',
+                static fn(array $objects): array => ['applyFields' => ['email']],
+            ),
+            'expectedStatus' => 422,
+            'afterCallback' => static function (array $objects) use ($playerOf) {
+                static::assertSame('Адамус', $playerOf('player_proposal_all', $objects)->getLastName());
             },
         ];
 
