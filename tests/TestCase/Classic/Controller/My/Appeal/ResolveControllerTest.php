@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\TestCase\Classic\Controller\My\Appeal;
 
 use App\Classic\Entity\Appeal;
+use App\Classic\Entity\Tournament;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamAnswer;
 use App\Classic\Enum\AppealStatus;
@@ -33,12 +34,17 @@ class ResolveControllerTest extends WebTestCase
         callable $payload,
         int $expectedStatus,
         callable $afterCallback,
+        ?callable $beforeRequest = null,
     ): void {
         $client = static::createClient();
         $objects = self::loadFixtures($fixtures);
 
         if ($loginAs !== null) {
             $client->loginUser($objects[$loginAs]);
+        }
+
+        if ($beforeRequest !== null) {
+            $beforeRequest($objects);
         }
 
         $client->request(
@@ -90,6 +96,10 @@ class ResolveControllerTest extends WebTestCase
                 static::assertTrue($answerBeta->isQuestionRemoved());
                 static::assertFalse($answerBeta->isCorrect());
 
+                // Later uploads take the removed questions from the tournament
+                $tournament = $em->getRepository(Tournament::class)->find($objects['tournament_appeal']->getId());
+                static::assertSame([2, 3], $tournament->getRemovedQuestions());
+
                 // Scores recalculated
                 $teamAlpha = $em->getRepository(TournamentSessionTeam::class)
                     ->find($objects['session_team_appeal_alpha']->getId());
@@ -98,6 +108,10 @@ class ResolveControllerTest extends WebTestCase
                 $teamBeta = $em->getRepository(TournamentSessionTeam::class)
                     ->find($objects['session_team_appeal_beta']->getId());
                 static::assertSame(1, $teamBeta->getScore());
+            },
+            'beforeRequest' => static function (array $objects) {
+                $objects['tournament_appeal']->addRemovedQuestion(2);
+                static::getContainer()->get('doctrine')->getManager()->flush();
             },
         ];
 
@@ -200,6 +214,35 @@ class ResolveControllerTest extends WebTestCase
                 $teamAlpha = $em->getRepository(TournamentSessionTeam::class)
                     ->find($objects['session_team_accept_alpha']->getId());
                 static::assertSame(2, $teamAlpha->getScore());
+            },
+        ];
+
+        yield 'accepted acceptance appeal on a removed question gives no point' => [
+            'fixtures' => [
+                'Entity/base.yaml',
+                'Entity/appeals_accept.yaml',
+            ],
+            'loginAs' => 'user_appeal_jury',
+            'uri' => static fn(array $objects) => '/my/appeals/resolve/' . $objects['appeal_accept']->getId(),
+            'payload' => static fn(array $objects) => [
+                'action' => 'accept',
+                'verdict' => 'Відповідь зараховано',
+            ],
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client, array $objects) {
+                $em = static::getContainer()->get('doctrine')->getManager();
+                $em->clear();
+
+                $appeal = $em->getRepository(Appeal::class)->find($objects['appeal_accept']->getId());
+                static::assertSame(AppealStatus::Accepted, $appeal->getStatus());
+
+                $answer = $appeal->getTournamentSessionTeamAnswer();
+                static::assertFalse($answer->isCorrect());
+                static::assertSame(1, $answer->getTournamentSessionTeam()->getScore());
+            },
+            'beforeRequest' => static function (array $objects) {
+                $objects['answer_accept_alpha_2']->setIsQuestionRemoved(true);
+                static::getContainer()->get('doctrine')->getManager()->flush();
             },
         ];
     }

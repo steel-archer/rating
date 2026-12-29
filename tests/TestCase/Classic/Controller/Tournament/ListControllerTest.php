@@ -214,6 +214,18 @@ class ListControllerTest extends WebTestCase
             },
         ];
 
+        yield 'name is found with any apostrophe' => [
+            'method' => 'GET',
+            'uri' => '/tournaments/list?name=' . rawurlencode("п'яти"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_with_player',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table tbody tr'));
+                static::assertStringContainsString("Кубок п’яти міст", $crawler->filter('table tbody')->text());
+            },
+        ];
+
         yield 'invalid period value is ignored gracefully' => [
             'method' => 'GET',
             'uri' => '/tournaments/list?period=invalid',

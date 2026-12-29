@@ -1,5 +1,5 @@
 // @ts-check
-import { initSuggestBehavior } from './suggest-base.js';
+import { initSuggestBehavior, initializedSuggests } from './suggest-base.js';
 
 /**
  * @param {HTMLElement} wrapper
@@ -9,10 +9,10 @@ function initSuggest(wrapper) {
     const hidden = /** @type {HTMLInputElement|null} */ (wrapper.querySelector('[data-suggest-hidden]'));
     const dropdown = /** @type {HTMLElement|null} */ (wrapper.querySelector('[data-suggest-dropdown]'));
     const apiUrl = wrapper.dataset.suggestUrl;
-    if (!input || !dropdown || !apiUrl || wrapper.dataset.suggestInit) {
+    if (!input || !dropdown || !apiUrl || initializedSuggests.has(wrapper)) {
         return;
     }
-    wrapper.dataset.suggestInit = '1';
+    initializedSuggests.add(wrapper);
 
     input.addEventListener('input', () => {
         if (hidden && hidden.value !== '') {

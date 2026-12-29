@@ -27,6 +27,28 @@ class AppealRepository extends ServiceEntityRepository
         return $this->findOneBy(['tournamentSessionTeamAnswer' => $answer]);
     }
 
+    /**
+     * @param list<int> $sessionTeamIds
+     *
+     * @return list<Appeal>
+     */
+    public function findBySessionTeamIds(array $sessionTeamIds): array
+    {
+        if ($sessionTeamIds === []) {
+            return [];
+        }
+
+        return $this->createQueryBuilder('a')
+            ->join('a.tournamentSessionTeamAnswer', 'ans')
+            ->addSelect('ans')
+            ->where('ans.tournamentSessionTeam IN (:ids)')
+            ->setParameter('ids', $sessionTeamIds)
+            ->orderBy('ans.tournamentSessionTeam')
+            ->addOrderBy('ans.questionNumber')
+            ->getQuery()
+            ->getResult();
+    }
+
     /** @param list<int> $answerIds */
     public function deleteByAnswerIds(array $answerIds): void
     {

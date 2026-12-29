@@ -6,6 +6,7 @@ namespace App\Tests\TestCase\Classic\Controller\My\Tournament;
 
 use App\Classic\Entity\Tournament;
 use App\Classic\Entity\TournamentModerationClaim;
+use App\Classic\Enum\TournamentDocumentVisibility;
 use App\Classic\Enum\TournamentFormat;
 use App\Classic\Enum\TournamentModerationStatus;
 use App\Classic\Enum\TournamentOnlineMode;
@@ -436,6 +437,45 @@ class TournamentControllerTest extends WebTestCase
                         'role' => TournamentOfficialRole::Editor,
                     ]);
                 static::assertNotNull($official);
+            },
+        ];
+
+        yield 'hand-typed town of an official with another apostrophe is the existing town' => [
+            'fixtures' => [...$fixtures, 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_creator',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/my/tournaments/' . $objects['tournament_draft']->getId(),
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode([
+                    'name' => 'Мій чернетковий турнір',
+                    'startedAt' => null,
+                    'endedAt' => null,
+                    'toursCount' => null,
+                    'questionsPerTour' => null, 'customQuestionsPerTour' => false, 'questionsPerTourMap' => null,
+                    'difficulty' => null,
+                    'organizers' => [],
+                    'editors' => [[
+                        'id' => null,
+                        'lastName' => "Знам\u{02BC}янський",
+                        'firstName' => 'Остап',
+                        'patronymic' => null,
+                        'townId' => null,
+                        'townName' => "Кам\u{2019}янець-Подільський",
+                        'countryId' => $objects['country_ukraine']->getId(),
+                    ]],
+                    'gameJury' => [],
+                    'appealJury' => [],
+                ], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client, array $objects) {
+                $player = static::getContainer()->get('doctrine')
+                    ->getRepository(Player::class)
+                    ->findOneBy(['lastName' => "Знам'янський"]);
+                static::assertSame($objects['town_ascii_apostrophe']->getId(), $player?->getTown()?->getId());
             },
         ];
 
@@ -1067,6 +1107,24 @@ class TournamentControllerTest extends WebTestCase
                     ->getRepository(Tournament::class)
                     ->find($objects['tournament_draft']->getId());
                 static::assertNotNull($tournament);
+            },
+        ];
+
+        yield 'edit page warns about downloading the package, not an open document' => [
+            'fixtures' => $fixtures,
+            'loginAs' => 'user_creator',
+            'action' => static function (KernelBrowser $client, array $objects) {
+                $tournamentId = $objects['tournament_published']->getId();
+                self::createDocumentDirectly($tournamentId);
+                self::createDocumentDirectly($tournamentId, TournamentDocumentVisibility::Open);
+                $client->request('GET', '/my/tournaments/' . $tournamentId . '/edit');
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function (KernelBrowser $client) {
+                $crawler = $client->getCrawler();
+                static::assertCount(1, $crawler->filter('[data-visibility="closed"] a.package-link'));
+                static::assertCount(1, $crawler->filter('[data-visibility="open"] a.document-link[data-turbo="false"]'));
+                static::assertCount(0, $crawler->filter('[data-visibility="open"] a.package-link'));
             },
         ];
 

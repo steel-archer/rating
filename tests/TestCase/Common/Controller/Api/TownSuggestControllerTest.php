@@ -77,6 +77,21 @@ class TownSuggestControllerTest extends WebTestCase
             },
         ];
 
+        foreach (["\u{0027}", "\u{02BC}", "\u{2019}", "\u{0060}"] as $apostrophe) {
+            foreach (['Кам' => "Кам'янець-Подільський", 'Слов' => 'Словʼянськ'] as $start => $town) {
+                yield "town $town is found with the apostrophe $apostrophe" => [
+                    'uri' => '/api/towns/suggest?q=' . rawurlencode($start . $apostrophe . 'ян'),
+                    'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+                    'loginAs' => 'user_regular',
+                    'expectedStatus' => 200,
+                    'afterCallback' => static function ($client, array $objects) use ($town) {
+                        $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                        static::assertSame([$town], array_column($data, 'name'));
+                    },
+                ];
+            }
+        }
+
         yield 'suggest returns empty for no match' => [
             'uri' => '/api/towns/suggest?q=xyz',
             'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],

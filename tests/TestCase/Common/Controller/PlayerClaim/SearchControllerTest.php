@@ -72,6 +72,17 @@ class SearchControllerTest extends WebTestCase
             },
         ];
 
+        yield 'free player is found with any apostrophe' => [
+            'uri' => '/player-claim/search?lastName=' . rawurlencode("Лук\u{02BC}яненко"),
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_regular',
+            'expectedStatus' => 200,
+            'afterCallback' => static function (Crawler $crawler, array $objects) {
+                static::assertCount(1, $crawler->filter('table tbody tr'));
+                static::assertStringContainsString("Лук'яненко", $crawler->filter('table tbody')->text());
+            },
+        ];
+
         yield 'search with no results' => [
             'uri' => '/player-claim/search?lastName=%D0%9D%D0%B5%D1%96%D1%81%D0%BD%D1%83%D1%94',
             'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],

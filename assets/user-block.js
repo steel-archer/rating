@@ -1,7 +1,7 @@
 // @ts-check
 import { apiPost, showError } from './api.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('turbo:load', () => {
     const form = /** @type {HTMLFormElement|null} */ (document.getElementById('block-form'));
     const unblockBtn = /** @type {HTMLElement|null} */ (document.getElementById('unblock-btn'));
     const flash = /** @type {HTMLElement|null} */ (document.getElementById('block-flash'));

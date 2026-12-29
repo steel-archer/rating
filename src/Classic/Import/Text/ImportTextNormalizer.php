@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Classic\Import\Text;
 
+use App\Common\Helper\NameNormalizer;
+
 /**
  * Normalization of free text taken from the historical import sources.
  */
@@ -12,13 +14,9 @@ final readonly class ImportTextNormalizer
     private const string OUTER_QUOTES = " \"«»“”„";
 
     /**
-     * Apostrophe kinds become "'", dash kinds become "-".
+     * Dash kinds become "-".
      */
     private const array UNIFIED_CHARACTERS = [
-        'ʼ' => "'",
-        '’' => "'",
-        '`' => "'",
-        '´' => "'",
         '–' => '-',
         '—' => '-',
         '−' => '-',
@@ -49,6 +47,8 @@ final readonly class ImportTextNormalizer
      */
     public function nameKey(string $text): string
     {
-        return strtr(mb_strtolower($this->collapseSpaces($text)), self::UNIFIED_CHARACTERS);
+        $normalized = NameNormalizer::normalizeApostrophes($this->collapseSpaces($text)) ?? '';
+
+        return strtr(mb_strtolower($normalized), self::UNIFIED_CHARACTERS);
     }
 }

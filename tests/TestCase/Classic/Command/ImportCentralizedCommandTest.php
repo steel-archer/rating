@@ -16,6 +16,7 @@ use App\Classic\Entity\TournamentSessionTeamAnswer;
 use App\Classic\Entity\TournamentSessionTeamPlayer;
 use App\Classic\Enum\TournamentStatus;
 use App\Common\Entity\Player;
+use App\Common\Entity\Venue;
 use App\Tests\FixturesTrait;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -653,6 +654,47 @@ class ImportCentralizedCommandTest extends KernelTestCase
         self::assertSame($counts, $this->countRecords($entityManager));
 
         // The second run with --update changes nothing.
+        $second = $this->runImport(['--update' => true]);
+        self::assertSame(Command::SUCCESS, $second->getStatusCode(), $second->getDisplay());
+        self::assertSame($counts, $this->countRecords($entityManager));
+    }
+
+    /**
+     * @throws RandomException
+     */
+    public function testImportDoesNotDependOnTheKindOfApostrophe(): void
+    {
+        self::bootKernel();
+        $objects = self::loadFixtures(['Entity/base.yaml', 'Entity/apostrophes.yaml']);
+        $this->writeImportFiles();
+        foreach ((array) glob($this->directory . '/*') as $path) {
+            file_put_contents((string) $path, str_replace(
+                ['Київ', 'Онлайн', 'Новак', 'Гончаренко Марія Іванівна'],
+                [
+                    "Кам\u{2019}янець-Подільський",
+                    "Кам\u{02BC}янець-Подільський",
+                    "Лук\u{02BC}янов",
+                    "Солов'яненко Дем'ян В'ячеславович",
+                ],
+                (string) file_get_contents((string) $path),
+            ));
+        }
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        $first = $this->runImport([]);
+        self::assertSame(Command::SUCCESS, $first->getStatusCode(), $first->getDisplay());
+        $counts = $this->countRecords($entityManager);
+        $entityManager->clear();
+
+        // The name is stored with one kind of apostrophe, and the towns are the ones of the directory.
+        $newcomer = $entityManager->getRepository(Player::class)->findOneBy(['firstName' => 'Петро']);
+        self::assertSame("Лук'янов", $newcomer?->getLastName());
+        self::assertSame($objects['town_ascii_apostrophe']->getId(), $newcomer->getTown()?->getId());
+        $venue = $entityManager->getRepository(Venue::class)->findOneBy(['name' => 'Тестова ліга']);
+        self::assertSame($objects['town_ascii_apostrophe']->getId(), $venue?->getTown()->getId());
+        // Four players of base.yaml, two of apostrophes.yaml and the newcomer.
+        self::assertSame(7, $counts[Player::class]);
+
         $second = $this->runImport(['--update' => true]);
         self::assertSame(Command::SUCCESS, $second->getStatusCode(), $second->getDisplay());
         self::assertSame($counts, $this->countRecords($entityManager));

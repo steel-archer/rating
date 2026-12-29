@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\TestCase\Classic\Controller\My\SessionClaim\Results;
 
+use App\Classic\Entity\Appeal;
+use App\Classic\Entity\Tournament;
+use App\Classic\Entity\TournamentSession;
 use App\Classic\Entity\TournamentSessionTeam;
+use App\Classic\Entity\TournamentSessionTeamAnswer;
+use App\Classic\Enum\AppealType;
+use App\Classic\Enum\DisputeStatus;
+use App\Classic\Service\SessionResultUploadService;
 use App\Tests\FixturesTrait;
+use Doctrine\ORM\EntityManagerInterface;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -20,6 +28,16 @@ class ResultsUploadControllerTest extends WebTestCase
     private const array FIXTURES = [
         'Entity/base.yaml',
         'Entity/results.yaml',
+    ];
+
+    private const array REUPLOAD_FIXTURES = [
+        'Entity/base.yaml',
+        'Entity/results_reupload.yaml',
+    ];
+
+    private const array REUPLOAD_APPEAL_FIXTURES = [
+        ...self::REUPLOAD_FIXTURES,
+        'Entity/results_reupload_appeals.yaml',
     ];
 
     /**
@@ -257,6 +275,432 @@ class ResultsUploadControllerTest extends WebTestCase
                 static::assertStringContainsString('results.error.incomplete_results', $body['errors'][0]);
             },
         ];
+
+        yield 'uploaded answers to a removed question give no point' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                foreach (self::findReuploadedTeam($objects)->getAnswers() as $answer) {
+                    self::getEntityManager()->remove($answer);
+                }
+                self::getEntityManager()->find(Tournament::class, $objects['tournament_reupload']->getId())
+                    ->addRemovedQuestion(1)
+                    ->addRemovedQuestion(5)
+                    ->addRemovedQuestion(7);
+                self::getEntityManager()->flush();
+
+                return self::buildReuploadXlsx($objects, [2 => 1, 7 => 0]);
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                $sessionTeam = self::findReuploadedTeam($objects);
+                $removed = [];
+                $correct = [];
+                foreach ($sessionTeam->getAnswers() as $answer) {
+                    if ($answer->isQuestionRemoved()) {
+                        $removed[] = $answer->getQuestionNumber();
+                    }
+                    if ($answer->isCorrect()) {
+                        $correct[] = $answer->getQuestionNumber();
+                    }
+                }
+                sort($removed);
+
+                static::assertCount(12, $sessionTeam->getAnswers());
+                static::assertSame([1, 5, 7], $removed);
+                static::assertSame([2], $correct);
+                static::assertSame(1, $sessionTeam->getScore());
+            },
+        ];
+
+        yield 'reupload gives no point for a question removed before' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                // An accepted disputed answer and a plain one, both without a point since the removal.
+                foreach ([2, 8] as $question) {
+                    $objects['answer_reupload_' . $question]->setIsQuestionRemoved(true)->setIsCorrect(false);
+                }
+                self::getEntityManager()->flush();
+
+                return self::buildReuploadXlsx($objects, [2 => 1, 8 => 1]);
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+                static::assertSame(2, self::findReuploadedTeam($objects)->getScore());
+            },
+        ];
+
+        yield 'reuploading the untouched template changes no answer' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::downloadTemplate($objects),
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+                static::assertSame(3, self::findReuploadedTeam($objects)->getScore());
+            },
+        ];
+
+        yield 'reuploading the untouched template changes no answer with an appeal' => [
+            'fixtures' => self::REUPLOAD_APPEAL_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::downloadTemplate($objects),
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+                static::assertSame(3, self::findReuploadedTeam($objects)->getScore());
+                static::assertSame(2, self::countAppeals());
+            },
+        ];
+
+        yield 'reuploading the untouched template keeps texts that look like a number or a formula' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                self::rejectDisputes($objects, [
+                    7 => '1',
+                    8 => '0',
+                    9 => '1812',
+                    10 => '1.50',
+                    11 => ' відповідь із пробілами ',
+                    12 => '=2+2',
+                ]);
+
+                return self::downloadTemplate($objects);
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+            },
+        ];
+
+        yield 'reupload keeps the decision when the file still has 0 for a disputed answer' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::buildReuploadXlsx($objects, [2 => 0, 3 => 0, 4 => 0, 6 => 0]),
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+                static::assertSame(3, self::findReuploadedTeam($objects)->getScore());
+            },
+        ];
+
+        yield 'reupload keeps the decision when the file has 1 for a credited answer' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::buildReuploadXlsx($objects, [2 => 1, 6 => 1]),
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+            },
+        ];
+
+        yield 'reupload removes a disputed answer that has not been submitted' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::buildReuploadXlsx($objects, [5 => 0]),
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, [5 => [false, null, null, null]]);
+            },
+        ];
+
+        yield 'reupload with another text sends the answer to the jury again' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::buildReuploadXlsx($objects, [2 => 'інша відповідь', 3 => 'ще інша']),
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, [
+                    2 => [false, 'інша відповідь', DisputeStatus::Created, null],
+                    3 => [false, 'ще інша', DisputeStatus::Created, null],
+                ]);
+                static::assertSame(2, self::findReuploadedTeam($objects)->getScore());
+            },
+        ];
+
+        yield 'reupload changes the answers without a decision' => [
+            'fixtures' => self::REUPLOAD_APPEAL_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::buildReuploadXlsx($objects, [1 => 0, 3 => 1, 4 => 1, 7 => 1]),
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, [
+                    1 => [false, null, null, null],
+                    3 => [true, null, null, null],
+                    4 => [true, null, null, null],
+                    7 => [true, null, null, null],
+                ]);
+                $sessionTeam = self::findReuploadedTeam($objects);
+                static::assertSame(5, $sessionTeam->getScore());
+                static::assertFalse($sessionTeam->isResultsSubmitted());
+                static::assertSame(2, self::countAppeals());
+            },
+        ];
+
+        yield 'reupload cannot change an answer with an appeal to accept it' => [
+            'fixtures' => self::REUPLOAD_APPEAL_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static fn(array $objects) => self::buildReuploadXlsx($objects, [1 => 0, 6 => 'інша відповідь']),
+            'expectedStatus' => 422,
+            'afterCallback' => static function ($client, array $objects) {
+                $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertSame(
+                    ['results.error.answer_has_appeal:' . $objects['team_alpha']->getName() . ':6'],
+                    $body['errors'],
+                );
+                self::assertReuploadedAnswers($objects, []);
+            },
+        ];
+
+        yield 'reupload cannot credit a rejected answer while an appeal to accept it is pending' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                self::appealRejectedAnswer($objects);
+
+                return self::buildReuploadXlsx($objects, [3 => 1]);
+            },
+            'expectedStatus' => 422,
+            'afterCallback' => static function ($client, array $objects) {
+                $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertSame(
+                    ['results.error.answer_has_appeal:' . $objects['team_alpha']->getName() . ':3'],
+                    $body['errors'],
+                );
+                self::assertReuploadedAnswers($objects, []);
+            },
+        ];
+
+        yield 'reupload keeps a rejected answer with a pending appeal when the file still has 0 for it' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                self::appealRejectedAnswer($objects);
+
+                return self::buildReuploadXlsx($objects, [3 => 0]);
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, []);
+                static::assertSame(1, self::countAppeals());
+            },
+        ];
+
+        yield 'reupload removes the answers beyond a shortened structure' => [
+            'fixtures' => self::REUPLOAD_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                self::setQuestionsPerTour($objects, [6, 5]);
+
+                return self::buildReuploadXlsx($objects, []);
+            },
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                self::assertReuploadedAnswers($objects, [12 => null]);
+            },
+        ];
+
+        yield 'reupload cannot remove an answer with an appeal' => [
+            'fixtures' => self::REUPLOAD_APPEAL_FIXTURES,
+            'loginAs' => 'user_reupload_rep',
+            'uri' => self::reuploadUri(...),
+            'file' => static function (array $objects) {
+                self::setQuestionsPerTour($objects, [3, 3]);
+
+                return self::buildReuploadXlsx($objects, []);
+            },
+            'expectedStatus' => 422,
+            'afterCallback' => static function ($client, array $objects) {
+                $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertSame(
+                    ['results.error.answer_has_appeal:' . $objects['team_alpha']->getName() . ':7'],
+                    $body['errors'],
+                );
+                self::assertReuploadedAnswers($objects, []);
+            },
+        ];
+    }
+
+    /**
+     * @param array<string, object> $objects
+     */
+    private static function reuploadUri(array $objects): string
+    {
+        return '/my/session-claims/' . $objects['session_reupload']->getId() . '/results/upload';
+    }
+
+    /**
+     * @param array<string, object> $objects
+     */
+    private static function appealRejectedAnswer(array $objects): void
+    {
+        $appeal = new Appeal();
+        $appeal->setTournamentSessionTeamAnswer($objects['answer_reupload_3']);
+        $appeal->setType(AppealType::Accept);
+        $appeal->setText('Наша відповідь правильна');
+
+        self::getEntityManager()->persist($appeal);
+        self::getEntityManager()->flush();
+    }
+
+    /**
+     * @param array<string, object> $objects
+     */
+    private static function downloadTemplate(array $objects): UploadedFile
+    {
+        $session = self::getEntityManager()->find(TournamentSession::class, $objects['session_reupload']->getId());
+        $response = self::getContainer()->get(SessionResultUploadService::class)->generateTemplate($session);
+
+        ob_start();
+        $response->sendContent();
+        $tempFile = tempnam(sys_get_temp_dir(), 'test_results_') . '.xlsx';
+        file_put_contents($tempFile, ob_get_clean());
+        // Detach the fixtures: they keep the values from before the upload.
+        self::getEntityManager()->clear();
+
+        return new UploadedFile(
+            $tempFile,
+            'results.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true,
+        );
+    }
+
+    /**
+     * The file repeats what is stored, except for the given questions.
+     *
+     * @param array<string, object> $objects
+     * @param array<int, int|string> $changes question number => value of the cell
+     */
+    private static function buildReuploadXlsx(array $objects, array $changes): UploadedFile
+    {
+        $questionsPerTourMap = $objects['tournament_reupload']->getQuestionsPerTourMap();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        self::writeHeader($sheet);
+
+        $question = 1;
+        foreach ($questionsPerTourMap as $tourIndex => $questionsInTour) {
+            $values = [];
+            for ($i = 0; $i < $questionsInTour; $i++) {
+                /** @var TournamentSessionTeamAnswer $answer */
+                $answer = $objects['answer_reupload_' . $question];
+                $values[] = $changes[$question] ?? $answer->getDisputeText() ?? (int) $answer->isCorrect();
+                $question++;
+            }
+            self::fillTeamRow($sheet, 3 + $tourIndex, $objects['session_team_reupload']->getId(), $tourIndex + 1, $values);
+        }
+
+        // Detach the fixtures: they keep the values from before the upload.
+        self::getEntityManager()->clear();
+
+        return self::toUploadedFile($spreadsheet);
+    }
+
+    /**
+     * @param array<string, object> $objects
+     * @param list<int> $questionsPerTourMap
+     */
+    private static function setQuestionsPerTour(array $objects, array $questionsPerTourMap): void
+    {
+        $objects['tournament_reupload']->setQuestionsPerTourMap($questionsPerTourMap);
+        self::getEntityManager()->flush();
+    }
+
+    /**
+     * @param array<string, object> $objects
+     * @param array<int, string> $texts question number => text of the disputed answer
+     */
+    private static function rejectDisputes(array $objects, array $texts): void
+    {
+        foreach ($texts as $question => $text) {
+            /** @var TournamentSessionTeamAnswer $answer */
+            $answer = $objects['answer_reupload_' . $question];
+            $answer->setDisputeText($text);
+            $answer->setDisputeStatus(DisputeStatus::Rejected);
+            $answer->setDisputeComment('не зараховано');
+        }
+        self::getEntityManager()->flush();
+    }
+
+    /**
+     * Every answer keeps its row and its content, except for the given questions.
+     *
+     * @param array<string, object> $objects
+     * @param array<int, array{bool, ?string, ?DisputeStatus, ?string}|null> $changes
+     *        question number => [isCorrect, disputeText, disputeStatus, disputeComment], null for a removed answer
+     */
+    private static function assertReuploadedAnswers(array $objects, array $changes): void
+    {
+        $expected = [];
+        for ($question = 1; $question <= 12; $question++) {
+            /** @var TournamentSessionTeamAnswer $answer */
+            $answer = $objects['answer_reupload_' . $question];
+            if (array_key_exists($question, $changes) && $changes[$question] === null) {
+                continue;
+            }
+            $expected[$question] = [$answer->getId(), ...($changes[$question] ?? self::describeAnswer($answer))];
+        }
+
+        $actual = [];
+        foreach (self::findReuploadedTeam($objects)->getAnswers() as $answer) {
+            $actual[$answer->getQuestionNumber()] = [$answer->getId(), ...self::describeAnswer($answer)];
+        }
+        ksort($actual);
+
+        static::assertSame($expected, $actual);
+    }
+
+    /**
+     * @return array{bool, ?string, ?DisputeStatus, ?string}
+     */
+    private static function describeAnswer(TournamentSessionTeamAnswer $answer): array
+    {
+        return [
+            $answer->isCorrect(),
+            $answer->getDisputeText(),
+            $answer->getDisputeStatus(),
+            $answer->getDisputeComment(),
+        ];
+    }
+
+    /**
+     * @param array<string, object> $objects
+     */
+    private static function findReuploadedTeam(array $objects): TournamentSessionTeam
+    {
+        self::getEntityManager()->clear();
+
+        return self::getEntityManager()->find(TournamentSessionTeam::class, $objects['session_team_reupload']->getId());
+    }
+
+    private static function countAppeals(): int
+    {
+        return self::getEntityManager()->getRepository(Appeal::class)->count([]);
+    }
+
+    private static function getEntityManager(): EntityManagerInterface
+    {
+        return self::getContainer()->get(EntityManagerInterface::class);
     }
 
     /**

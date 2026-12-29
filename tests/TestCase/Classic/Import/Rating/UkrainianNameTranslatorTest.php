@@ -52,6 +52,8 @@ class UkrainianNameTranslatorTest extends TestCase
 
         self::assertSame($translator->skeleton('Філатов'), $translator->skeleton('Филатов'));
         self::assertSame($translator->skeleton('Лук\'янов'), $translator->skeleton('Лукьянов'));
+        self::assertSame($translator->skeleton("Лук\u{02BC}янов"), $translator->skeleton('Лукьянов'));
+        self::assertSame($translator->skeleton("Лук\u{00B4}янов"), $translator->skeleton('Лукьянов'));
         self::assertSame($translator->skeleton('Євген'), $translator->skeleton($translator->firstName('Евгений')));
         self::assertNotSame($translator->skeleton('Шевченко'), $translator->skeleton('Шевчук'));
     }

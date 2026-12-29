@@ -61,8 +61,11 @@ class ShowControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/tournament/' . $tournamentId);
 
         static::assertResponseIsSuccessful();
-        static::assertCount(1, $crawler->filter('a[href="/tournament/documents/' . $openId . '/download"]'));
+        // Turbo would request the file twice.
+        static::assertCount(1, $crawler->filter('a[href="/tournament/documents/' . $openId . '/download"][data-turbo="false"]'));
         static::assertCount(0, $crawler->filter('a[href*="/documents/' . $closedId . '/download"]'));
+        // Only the question package is downloaded with a warning.
+        static::assertCount(0, $crawler->filter('a.package-link'));
     }
 
     public function testShowHidesDocumentsBlockWithoutOpenDocuments(): void

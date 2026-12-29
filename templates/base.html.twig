@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ 'site.title'|trans }}{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}{{ 'site.description'|trans }}{% endblock %}">
+    {% block meta %}{% endblock %}
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     {% block stylesheets %}

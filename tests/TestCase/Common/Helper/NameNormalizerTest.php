@@ -21,15 +21,18 @@ class NameNormalizerTest extends TestCase
      */
     public static function apostropheProvider(): iterable
     {
-        $canonical = "Ап\u{02BC}строфенко";
+        $canonical = "Ап\u{0027}строфенко";
 
         yield 'null' => [null, null];
         yield 'empty string' => ['', ''];
         yield 'no apostrophe' => ['Шевченко', 'Шевченко'];
-        yield 'ascii apostrophe' => ["Ап\u{0027}строфенко", $canonical];
+        yield 'modifier letter apostrophe' => ["Ап\u{02BC}строфенко", $canonical];
         yield 'right single quotation mark' => ["Ап\u{2019}строфенко", $canonical];
+        yield 'left single quotation mark' => ["Ап\u{2018}строфенко", $canonical];
         yield 'grave accent' => ["Ап\u{0060}строфенко", $canonical];
+        yield 'acute accent' => ["Ап\u{00B4}строфенко", $canonical];
+        yield 'modifier letter vertical line' => ["Ап\u{02C8}строфенко", $canonical];
         yield 'canonical stays unchanged' => [$canonical, $canonical];
-        yield 'multiple apostrophes' => ["Д\u{0027}Артан\u{2019}ян", "Д\u{02BC}Артан\u{02BC}ян"];
+        yield 'multiple apostrophes' => ["Д\u{02BC}Артан\u{2019}ян", "Д\u{0027}Артан\u{0027}ян"];
     }
 }

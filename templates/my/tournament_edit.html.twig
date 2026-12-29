@@ -233,7 +233,7 @@
         <div class="documents-list" data-document-list>
             {% for doc in documents %}
                 <div class="document-entry" data-document-id="{{ doc.id }}">
-                    <a href="{{ path('my_tournament_document_download', {id: doc.id}) }}" class="document-link">{{ doc.originalName }}</a>
+                    <a href="{{ path('my_tournament_document_download', {id: doc.id}) }}" class="document-link package-link">{{ doc.originalName }}</a>
                     <span class="document-size">({{ (doc.size / 1024)|round(0) }} KB)</span>
                     {% if not readonly %}
                         <button type="button" class="btn-remove" data-document-delete="{{ doc.id }}">×</button>
@@ -258,7 +258,7 @@
         <div class="documents-list" data-document-list>
             {% for doc in openDocuments %}
                 <div class="document-entry" data-document-id="{{ doc.id }}">
-                    <a href="{{ path('tournament_document_download', {id: doc.id}) }}" class="document-link">{{ doc.originalName }}</a>
+                    <a href="{{ path('tournament_document_download', {id: doc.id}) }}" class="document-link" data-turbo="false">{{ doc.originalName }}</a>
                     <span class="document-size">({{ (doc.size / 1024)|round(0) }} KB)</span>
                     <button type="button" class="btn-remove" data-document-delete="{{ doc.id }}">×</button>
                 </div>

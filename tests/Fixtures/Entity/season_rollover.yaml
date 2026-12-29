@@ -8,6 +8,12 @@ App\Common\Entity\Player:
         firstName: 'Василь'
         town: '@town_kyiv'
 
+# A team without a base squad in the finished season.
+App\Classic\Entity\Team:
+    team_new:
+        name: 'Дельта'
+        town: '@town_kyiv'
+
 App\Classic\Entity\Tournament:
     tournament_rollover:
         name: 'Турнір минулого сезону'

@@ -11,6 +11,7 @@ use App\Classic\Enum\TournamentFormat;
 use App\Classic\Repository\TournamentSessionTeamAnswerRepository;
 use App\Classic\Repository\TournamentSessionTeamRepository;
 use App\Classic\Service\Cache\CacheInvalidator;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Psr\Cache\InvalidArgumentException;
@@ -119,21 +120,25 @@ class DisputeService
      */
     public function acceptDispute(TournamentSessionTeamAnswer $answer, ?string $comment): void
     {
-        if ($answer->getDisputeStatus() !== DisputeStatus::Submitted) {
-            throw new LogicException('dispute.error.already_resolved');
-        }
+        $tournament = $answer->getTournamentSessionTeam()->getTournamentSession()->getTournament();
 
-        $answer->setDisputeStatus(DisputeStatus::Accepted);
-        $answer->setDisputeComment($comment);
-        $answer->setIsCorrect(true);
+        $this->em->wrapInTransaction(function () use ($answer, $comment, $tournament): void {
+            // Another jury member may be removing the question right now.
+            $this->em->refresh($tournament, LockMode::PESSIMISTIC_WRITE);
+            $this->em->refresh($answer);
 
-        $sessionTeam = $answer->getTournamentSessionTeam();
-        $sessionTeam->recalculateScore();
+            if ($answer->getDisputeStatus() !== DisputeStatus::Submitted) {
+                throw new LogicException('dispute.error.already_resolved');
+            }
 
-        $this->em->flush();
-        $this->cacheInvalidator->invalidateTournamentWithParticipants(
-            $sessionTeam->getTournamentSession()->getTournament(),
-        );
+            $answer->setDisputeStatus(DisputeStatus::Accepted);
+            $answer->setDisputeComment($comment);
+            // A removed question gives no point, whatever the jury decides about the answer to it.
+            $answer->setIsCorrect(!$answer->isQuestionRemoved());
+            $answer->getTournamentSessionTeam()->recalculateScore();
+        });
+
+        $this->cacheInvalidator->invalidateTournamentWithParticipants($tournament);
     }
 
     /**

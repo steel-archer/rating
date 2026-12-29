@@ -187,6 +187,30 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             },
         ];
 
+        yield 'hand-typed town with another apostrophe is the existing town' => [
+            'fixtures' => [...$claimFixtures, 'Entity/apostrophes.yaml'],
+            'loginAs' => 'user_admin',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/moderator/player-claims/' . $objects['player_claim_new_pending']->getId() . '/approve',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode([
+                    'lastName' => "Лук\u{02BC}янов",
+                    'townName' => "Кам\u{2019}янець-Подільський",
+                ], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) {
+                $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->find($objects['player_claim_new_pending']->getId());
+                $player = $claim->getUser()->getPlayer();
+                static::assertSame("Лук'янов", $player?->getLastName());
+                static::assertSame($objects['town_ascii_apostrophe']->getId(), $player->getTown()?->getId());
+            },
+        ];
+
         yield 'double approve returns 422' => [
             'fixtures' => $claimFixtures,
             'loginAs' => 'user_admin',

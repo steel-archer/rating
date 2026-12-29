@@ -35,6 +35,9 @@ class UkrainianTownNameValidatorTest extends ConstraintValidatorTestCase
         yield 'empty string' => [''];
         yield 'simple town' => ['Київ'];
         yield 'with hyphen' => ["Кам'янець-Подільський"];
+        yield 'modifier letter apostrophe' => ["Кам\u{02BC}янець-Подільський"];
+        yield 'right single quotation mark' => ["Кам\u{2019}янець-Подільський"];
+        yield 'grave accent' => ["Кам\u{0060}янець-Подільський"];
         yield 'with space' => ['Біла Церква'];
         yield 'with parentheses' => ['Южноукраїнськ (Миколаїв. обл.)'];
         yield 'with comma' => ['Дніпро, лівий берег'];

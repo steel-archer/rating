@@ -83,6 +83,36 @@ class ClaimNewControllerTest extends WebTestCase
             },
         ];
 
+        yield 'names and a hand-typed town are stored with one kind of apostrophe' => [
+            'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
+            'loginAs' => 'user_regular',
+            'action' => static fn(KernelBrowser $client, array $objects) => $client->request(
+                'POST',
+                '/player-claim/new',
+                [],
+                [],
+                ['CONTENT_TYPE' => 'application/json'],
+                json_encode([
+                    'lastName' => "Лук\u{02BC}яненко",
+                    'firstName' => "Дар\u{2019}я",
+                    'patronymic' => "Валер`янівна",
+                    'townName' => "Кам\u{2019}янець-Подільський",
+                    'countryId' => $objects['country_ukraine']->getId(),
+                    'termsAccepted' => true,
+                ], JSON_THROW_ON_ERROR),
+            ),
+            'expectedStatus' => 201,
+            'afterCallback' => static function (array $objects) {
+                $claims = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
+                    ->findBy(['user' => $objects['user_regular']]);
+                static::assertCount(1, $claims);
+                static::assertSame("Лук'яненко", $claims[0]->getLastName());
+                static::assertSame("Дар'я", $claims[0]->getFirstName());
+                static::assertSame("Валер'янівна", $claims[0]->getPatronymic());
+                static::assertSame("Кам'янець-Подільський", $claims[0]->getTownName());
+            },
+        ];
+
         yield 'town picked from list without country returns 422' => [
             'fixtures' => ['Entity/base.yaml', 'Entity/users.yaml'],
             'loginAs' => 'user_regular',

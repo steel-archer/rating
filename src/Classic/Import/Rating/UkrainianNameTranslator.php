@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Classic\Import\Rating;
 
+use App\Common\Helper\NameNormalizer;
+
 /**
  * Turns the Russian spelling of a name on rating.chgk.info into a Ukrainian one. First names and
  * patronymics are reliable (a dictionary plus rules), surnames are only a good guess: a name that is
@@ -117,10 +119,10 @@ final readonly class UkrainianNameTranslator
      */
     public function skeleton(string $text): string
     {
-        $text = mb_strtolower($text);
+        $text = mb_strtolower(NameNormalizer::normalizeApostrophes($text) ?? '');
         $text = strtr($text, [
             'ё' => 'е', 'є' => 'е', 'э' => 'е', 'ы' => 'и', 'і' => 'и', 'ї' => 'и', 'й' => 'и', 'ґ' => 'г',
-            'ь' => '', 'ъ' => '', "'" => '', 'ʼ' => '', '’' => '', '`' => '', '-' => '', ' ' => '',
+            'ь' => '', 'ъ' => '', "'" => '', '-' => '', ' ' => '',
         ]);
 
         return $text;

@@ -1,0 +1,51 @@
+# Names stored with different apostrophes: ' (U+0027), ʼ (U+02BC) and ’ (U+2019).
+App\Common\Entity\Country:
+    country_apostrophe:
+        name: 'Кот-д’Івуар'
+
+App\Common\Entity\Town:
+    town_ascii_apostrophe:
+        name: "Кам'янець-Подільський"
+        country: '@country_ukraine'
+    town_modifier_apostrophe:
+        name: 'Словʼянськ'
+        country: '@country_ukraine'
+
+App\Common\Entity\Player:
+    player_ascii_apostrophe:
+        lastName: "Лук'яненко"
+        firstName: "Дар'я"
+        patronymic: "Валер'янівна"
+        town: '@town_ascii_apostrophe'
+    player_modifier_apostrophe:
+        lastName: 'Соловʼяненко'
+        firstName: 'Демʼян'
+        patronymic: 'Вʼячеславович'
+        town: '@town_modifier_apostrophe'
+
+App\Classic\Entity\Team:
+    team_apostrophe:
+        name: 'П’ятниця'
+        town: '@town_kyiv'
+
+App\Common\Entity\Venue:
+    venue_apostrophe:
+        name: 'Кав’ярня'
+        town: '@town_kyiv'
+        isApproved: true
+        createdAt: '<(new \DateTimeImmutable("2025-01-01"))>'
+
+App\Common\Entity\VenueRepresentative:
+    venue_rep_apostrophe:
+        venue: '@venue_apostrophe'
+        player: '@player_modifier_apostrophe'
+        createdAt: '<(new \DateTimeImmutable("2025-01-01"))>'
+
+App\Classic\Entity\Tournament:
+    tournament_apostrophe:
+        name: 'Кубок п’яти міст'
+        status: '<(App\Classic\Enum\TournamentStatus::Published)>'
+        startedAt: '<(new \DateTimeImmutable("-30 days"))>'
+        endedAt: '<(new \DateTimeImmutable("-20 days"))>'
+        toursCount: 3
+        questionsPerTourMap: [12, 12, 12]

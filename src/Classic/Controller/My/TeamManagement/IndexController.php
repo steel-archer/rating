@@ -27,6 +27,7 @@ class IndexController extends AbstractController
 
         return $this->render('my/team_management.html.twig', [
             'team' => $teamManagement,
+            'maxPlayers' => TeamManagementService::MAX_PLAYERS,
         ]);
     }
 }

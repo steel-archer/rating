@@ -11,6 +11,7 @@ final readonly class RolloverResultDTO
 {
     /**
      * @param list<RolloverTeamResultDTO> $teams
+     * @param list<RolloverSkippedPlayerDTO> $skippedPlayers
      */
     public function __construct(
         public string $sourceSeasonName,
@@ -18,6 +19,7 @@ final readonly class RolloverResultDTO
         public bool $dryRun,
         public int $skippedTeamCount,
         public array $teams,
+        public array $skippedPlayers,
     ) {
     }
 

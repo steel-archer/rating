@@ -65,7 +65,8 @@ Route → Controller → (Request-DTO) → Service → Repository / Provider
 - **Проти N+1:** явні `->join(...)->addSelect(...)` для фетч-джойну графа одним запитом.
 - **Легкі проєкції:** `->select('IDENTITY(...)', 'x.name')->getArrayResult()` замість гідрації Entity, коли потрібні лише кілька полів.
 - **Existence-перевірки:** `->select('1')->setMaxResults(1)->getOneOrNullResult()`.
-- **Пошук LIKE:** екрануй ввід через `LikeEscape` (`src/Common/Helper/`), щоб уникнути wildcard-ін'єкцій.
+- **Пошук LIKE:** екрануй ввід через `LikeEscape` (`src/Common/Helper/`), щоб уникнути wildcard-ін'єкцій. Він же замінює апостроф на `_`, тож назва знаходиться з будь-яким видом апострофа.
+- **Апостроф:** імена гравців, назви міст і країн зберігаються з `'` (U+0027). Введене в DTO та імпортоване пропускай через `NameNormalizer::normalizeApostrophes()`: MySQL вважає `'`, `ʼ`, `’` різними символами. Назви команд, майданчиків і турнірів зберігаються так, як їх ввели.
 
 ## Provider + Contract (міжмодульна взаємодія Common ↔ Classic)
 

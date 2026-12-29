@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Classic\Service;
 
+use App\Classic\DTO\Request\Session\AddDateRequestDTO;
 use App\Classic\DTO\Request\Session\ClaimRequestDTO;
 use App\Classic\DTO\Request\Session\RejectRequestDTO;
 use App\Classic\DTO\Request\Session\UpdateRequestDTO;
@@ -245,6 +246,48 @@ class SessionClaimService
     }
 
     /**
+     * Adds the missing play date to an approved claim. Without a date no results
+     * can be entered, and update() works only until the registration closes, so
+     * the date alone, and only once, can be added while results are accepted.
+     *
+     * @throws DateMalformedStringException
+     * @throws InvalidArgumentException
+     * @throws LogicException
+     */
+    public function addDate(TournamentSession $session, Player $player, AddDateRequestDTO $dto): void
+    {
+        $this->ensureSessionOwner($player, $session);
+
+        $claim = $this->claimRepository->findBySession($session)
+            ?? throw new LogicException('session_claim.error.no_claim');
+
+        if ($claim->getStatus() !== SessionClaimStatus::Approved) {
+            throw new LogicException('session_claim.error.not_approved');
+        }
+
+        $tournament = $session->getTournament();
+        if (!$tournament->isSubmissionOpen()) {
+            throw new LogicException('session_claim.results_closed');
+        }
+
+        if ($session->getPlayedAt() !== null) {
+            throw new LogicException('session_claim.error.date_already_set');
+        }
+
+        if ($dto->playedAt === null) {
+            throw new LogicException('session_claim.error.date_required');
+        }
+
+        $playedAt = new DateTimeImmutable($dto->playedAt);
+        $this->validateDate($tournament, $playedAt);
+
+        $session->setPlayedAt($playedAt);
+
+        $this->em->flush();
+        $this->cacheInvalidator->invalidateTournament($tournament);
+    }
+
+    /**
      * @throws LogicException
      * @throws NonUniqueResultException
      */
@@ -289,7 +332,7 @@ class SessionClaimService
 
         /*
          * From this moment the host can download the question package, so record
-         * them in the host history (the audit trail used to block former hosts).
+         * them in the host history (shown in the list of sessions).
          */
         $this->recordHost($session, $session->getHost());
 

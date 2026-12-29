@@ -66,6 +66,15 @@ class EditController extends AbstractController
             && $playedAt <= $today
             && !$isSubmissionOpen;
 
+        /*
+         * Approved claim without a date: results need one, and once the registration has closed
+         * the main form is read-only, so the representative gets a separate form for the date.
+         */
+        $canAddDate = $isApproved
+            && $playedAt === null
+            && $isSubmissionOpen
+            && !$tournament->isRegistrationOpen();
+
         $isCentralized = $tournament->getFormat() === TournamentFormat::Centralized;
         $isRegistrationOpen = $tournament->isRegistrationOpen();
         $tournamentStartedAt = $tournament->getStartedAt();
@@ -84,6 +93,7 @@ class EditController extends AbstractController
             'canEnterResults' => $canEnterResults,
             'resultsPendingDate' => $resultsPendingDate,
             'resultsClosed' => $resultsClosed,
+            'canAddDate' => $canAddDate,
             'playedAt' => $playedAt,
             'submissionDeadline' => $submissionDeadline,
             'isCentralized' => $isCentralized,

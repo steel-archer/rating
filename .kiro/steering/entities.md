@@ -377,6 +377,7 @@ fileMatchPattern: 'src/**/Entity/**|src/**/Repository/**|migrations/**'
 | resultsHiddenUntil | DateTimeImmutable | ✓ | |
 | toursCount | int | ✓ | |
 | questionsPerTourMap | json | ✓ | list<int>, кількість запитань по турах |
+| removedQuestions | json | ✓ | list<int>, номери запитань, знятих прийнятими апеляціями; завантаження результатів позначає відповіді на них знятими. Запитання, зняті під час історичного імпорту, позначені лише у відповідях (`isQuestionRemoved`) |
 | difficulty | float | ✓ | |
 | trueDl | float | ✓ | |
 | registrationDeadline | DateTimeImmutable | ✓ | |

@@ -2,6 +2,9 @@
 
 {% block title %}{{ 'squad.entry_title'|trans }} — {{ 'site.title'|trans }}{% endblock %}
 
+{# The unsaved squad lives in the script only, so "Back" has to load the page again. #}
+{% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+
 {% block breadcrumbs %}
     <nav class="breadcrumbs"><a href="{{ path('home') }}">{{ 'nav.home'|trans }}</a><span><a href="{{ path('my_session_claims') }}">{{ 'session_claim.my_title'|trans }}</a></span><span><a href="{{ path('my_session_claim_edit', {id: session.id}) }}">{{ session.venueName }}</a></span><span>{{ 'squad.entry_title'|trans }}</span></nav>
 {% endblock %}
@@ -17,6 +20,7 @@
         <form id="squad-form" class="tournament-form"
               data-url="{{ editSessionTeam is defined ? path('my_session_team_update', {id: editSessionTeam.id}) : path('my_session_claim_squad_save', {id: session.id}) }}"
               data-redirect="{{ editSessionTeam is defined ? path('my_session_claim_edit', {id: session.id}) : path('my_session_claim_squad', {id: session.id}) }}"
+              data-max-players="{{ maxPlayers }}"
               data-team-players-url="/api/session/{{ session.id }}/team/__TEAM_ID__/players"
               {% if editSessionTeam is defined %}data-edit-mode="1"{% endif %}
               {% if editPlayers is defined %}data-edit-players="{{ editPlayers|json_encode }}"{% endif %}>
@@ -85,7 +89,7 @@
             <div id="squad-status" class="form-error" hidden></div>
 
             <div id="selected-players">
-                <h3>{{ 'squad.selected_players'|trans }} (<span id="player-count">0</span>/8)</h3>
+                <h3>{{ 'squad.selected_players'|trans }} (<span id="player-count">0</span>/{{ maxPlayers }})</h3>
                 <table id="players-table" aria-label="{{ 'common.squad'|trans }}" hidden>
                     <thead>
                         <tr>

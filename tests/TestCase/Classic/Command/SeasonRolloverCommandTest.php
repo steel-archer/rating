@@ -196,6 +196,77 @@ class SeasonRolloverCommandTest extends KernelTestCase
                 // duplicate TeamPlayer rows or Joined transfers for the same season.
                 self::assertSame(4, self::countInSeason(TeamPlayer::class, $target));
                 self::assertSame(4, self::countInSeason(TeamPlayerTransfer::class, $target));
+
+                // The players carried over by the first run are not "in another team".
+                self::assertStringNotContainsString('already joined another team', $tester->getDisplay());
+            },
+        ];
+
+        yield 'skips a player who has already joined another team in the next season' => [
+            'arrange' => static fn(array $objects) => self::joinInTargetSeason($objects, ['player_franko' => 'team_gamma']),
+            'input' => ['--from' => 'season_current'],
+            'expectedStatus' => 0,
+            'afterCallback' => static function (CommandTester $tester, array $objects) {
+                $target = self::findTargetSeason();
+
+                self::assertNotNull(self::findTeamPlayer($objects, 'player_franko', 'team_gamma', $target));
+                self::assertNull(self::findTeamPlayer($objects, 'player_franko', 'team_alpha', $target));
+                // The rest of the team and the other teams are carried over.
+                self::assertTrue(self::findTeamPlayer($objects, 'player_shevchenko', 'team_alpha', $target)?->isCaptain());
+                self::assertNotNull(self::findTeamPlayer($objects, 'player_extra_one', 'team_beta', $target));
+
+                self::assertSkippedPlayers($tester, $objects, ['player_franko' => ['team_alpha', 'team_gamma']]);
+            },
+        ];
+
+        yield 'reassigns captaincy when the captain has already joined another team' => [
+            'arrange' => static fn(array $objects) => self::joinInTargetSeason(
+                $objects,
+                ['player_shevchenko' => 'team_gamma', 'player_extra_one' => 'team_gamma'],
+            ),
+            'input' => ['--from' => 'season_current'],
+            'expectedStatus' => 0,
+            'afterCallback' => static function (CommandTester $tester, array $objects) {
+                $target = self::findTargetSeason();
+
+                self::assertNull(self::findTeamPlayer($objects, 'player_shevchenko', 'team_alpha', $target));
+                self::assertTrue(self::findTeamPlayer($objects, 'player_franko', 'team_alpha', $target)?->isCaptain());
+                // The player with the most games has left too, so the next one leads the team.
+                self::assertNull(self::findTeamPlayer($objects, 'player_extra_one', 'team_beta', $target));
+                self::assertTrue(self::findTeamPlayer($objects, 'player_extra_two', 'team_beta', $target)?->isCaptain());
+            },
+        ];
+
+        yield 'skips a team when all its players have already joined other teams' => [
+            'arrange' => static fn(array $objects) => self::joinInTargetSeason(
+                $objects,
+                ['player_shevchenko' => 'team_gamma', 'player_franko' => 'team_gamma'],
+            ),
+            'input' => ['--from' => 'season_current'],
+            'expectedStatus' => 0,
+            'afterCallback' => static function (CommandTester $tester, array $objects) {
+                $target = self::findTargetSeason();
+
+                self::assertNull(self::findTeamPlayer($objects, 'player_shevchenko', 'team_alpha', $target));
+                self::assertNull(self::findTeamPlayer($objects, 'player_franko', 'team_alpha', $target));
+                self::assertNotNull(self::findTeamPlayer($objects, 'player_extra_one', 'team_beta', $target));
+                // Alpha has nobody left, nobody played for Gamma.
+                self::assertMatchesRegularExpression('/Teams skipped \(no eligible players\)\s+2\s/', $tester->getDisplay());
+
+                self::assertSkippedPlayers($tester, $objects, [
+                    'player_shevchenko' => ['team_alpha', 'team_gamma'],
+                    'player_franko' => ['team_alpha', 'team_gamma'],
+                ]);
+            },
+        ];
+
+        yield 'dry run reports the players who have already joined another team' => [
+            'arrange' => static fn(array $objects) => self::joinInTargetSeason($objects, ['player_franko' => 'team_new']),
+            'input' => ['--from' => 'season_current', '--dry-run' => true],
+            'expectedStatus' => 0,
+            'afterCallback' => static function (CommandTester $tester, array $objects) {
+                self::assertSame(1, self::countInSeason(TeamPlayer::class, self::findTargetSeason()));
+                self::assertSkippedPlayers($tester, $objects, ['player_franko' => ['team_alpha', 'team_new']]);
             },
         ];
 
@@ -227,6 +298,55 @@ class SeasonRolloverCommandTest extends KernelTestCase
         $tester->execute($input);
 
         return $tester;
+    }
+
+    /**
+     * @param array<string, object> $objects
+     * @param array<string, string> $teamRefsByPlayer player reference => team reference
+     */
+    private static function joinInTargetSeason(array $objects, array $teamRefsByPlayer): void
+    {
+        $expected = self::expectedTarget();
+        $target = new Season();
+        $target->setName($expected['name']);
+        $target->setStartedAt($expected['start']);
+        $target->setEndedAt($expected['end']);
+
+        $em = self::getContainer()->get('doctrine')->getManager();
+        $em->persist($target);
+
+        foreach ($teamRefsByPlayer as $playerRef => $teamRef) {
+            $teamPlayer = new TeamPlayer();
+            $teamPlayer->setTeam($objects[$teamRef]);
+            $teamPlayer->setPlayer($objects[$playerRef]);
+            $teamPlayer->setSeason($target);
+            $teamPlayer->setIsCaptain(false);
+            $em->persist($teamPlayer);
+        }
+
+        $em->flush();
+    }
+
+    /**
+     * @param array<string, object> $objects
+     * @param array<string, array{string, string}> $expected player reference => [old team, team in the next season]
+     */
+    private static function assertSkippedPlayers(CommandTester $tester, array $objects, array $expected): void
+    {
+        $display = $tester->getDisplay();
+        self::assertStringContainsString(count($expected) . ' player(s) have already joined another team', $display);
+
+        foreach ($expected as $playerRef => [$teamRef, $newTeamRef]) {
+            self::assertMatchesRegularExpression(
+                sprintf(
+                    '/%s\s+%s\s+%s/u',
+                    preg_quote($objects[$playerRef]->getFullName(), '/'),
+                    preg_quote($objects[$teamRef]->getName(), '/'),
+                    preg_quote($objects[$newTeamRef]->getName(), '/'),
+                ),
+                $display,
+            );
+        }
     }
 
     private static function findTargetSeason(): ?Season

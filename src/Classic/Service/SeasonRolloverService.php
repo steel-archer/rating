@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Classic\Service;
 
 use App\Classic\DTO\Response\Rollover\RolloverResultDTO;
+use App\Classic\DTO\Response\Rollover\RolloverSkippedPlayerDTO;
 use App\Classic\DTO\Response\Rollover\RolloverTeamResultDTO;
 use App\Classic\Entity\Team;
 use App\Classic\Entity\TeamPlayer;
@@ -29,8 +30,9 @@ use Symfony\Contracts\Cache\TagAwareCacheInterface;
  *
  * A player is carried over only if they were both in the team's base squad
  * (TeamPlayer) and actually played at least one game for that team (recorded
- * via TournamentSessionTeamPlayer) during the source season. Teams with no
- * eligible players are skipped. Captaincy stays with the current captain when
+ * via TournamentSessionTeamPlayer) during the source season. A player who has
+ * already joined another team in the next season stays there. Teams with nobody
+ * to carry over are skipped. Captaincy stays with the current captain when
  * they are carried over; otherwise it is reassigned to the player with the most
  * games (ties broken by the lowest player id).
  */
@@ -64,11 +66,20 @@ final readonly class SeasonRolloverService
             ? []
             : $this->teamPlayerRepository->getSquadMapBySeason($target);
 
+        // A player can be in one team per season only.
+        $targetTeamByPlayer = [];
+        foreach ($existingTargetSquad as $teamId => $squad) {
+            foreach ($squad['playerIds'] as $playerId) {
+                $targetTeamByPlayer[$playerId] = $teamId;
+            }
+        }
+
         // Batch-load every team and player up front to avoid N+1 queries in the loop.
-        $teamsById = $this->loadTeamsById(array_keys($squadMap));
+        $teamsById = $this->loadTeamsById(array_keys($squadMap + $existingTargetSquad));
         $playersById = $this->loadPlayersById($this->collectPlayerIds($squadMap));
 
         $teamResults = [];
+        $skippedPlayers = [];
         $skippedTeamCount = 0;
 
         foreach ($squadMap as $teamId => $squad) {
@@ -102,6 +113,27 @@ final readonly class SeasonRolloverService
                     'Season rollover: skipping team not found in database.',
                     ['teamId' => $teamId, 'sourceSeasonId' => $source->getId()],
                 );
+                $skippedTeamCount++;
+                continue;
+            }
+
+            $availablePlayerIds = [];
+            foreach ($eligiblePlayerIds as $playerId) {
+                if (!isset($targetTeamByPlayer[$playerId])) {
+                    $availablePlayerIds[] = $playerId;
+                    continue;
+                }
+
+                $skippedPlayers[] = new RolloverSkippedPlayerDTO(
+                    playerName: ($playersById[$playerId] ?? null)?->getFullName() ?? '#' . $playerId,
+                    teamName: $team->getName(),
+                    newTeamName: ($teamsById[$targetTeamByPlayer[$playerId]] ?? null)?->getName()
+                        ?? '#' . $targetTeamByPlayer[$playerId],
+                );
+            }
+            $eligiblePlayerIds = $availablePlayerIds;
+
+            if ($eligiblePlayerIds === []) {
                 $skippedTeamCount++;
                 continue;
             }
@@ -156,6 +188,7 @@ final readonly class SeasonRolloverService
             dryRun: $dryRun,
             skippedTeamCount: $skippedTeamCount,
             teams: $teamResults,
+            skippedPlayers: $skippedPlayers,
         );
     }
 

@@ -5,10 +5,11 @@ import { trans } from './trans.js';
  * Intercepts clicks on question-package download links and shows a warning
  * modal: downloading the package means the player can no longer play the
  * tournament, and the download is recorded. The user must confirm to proceed.
+ * Open documents do not have the .package-link class and need no confirmation.
  */
 function init() {
     document.addEventListener('click', (event) => {
-        const link = /** @type {HTMLElement} */ (event.target).closest('.document-link');
+        const link = /** @type {HTMLElement} */ (event.target).closest('.package-link');
         if (!link || !(link instanceof HTMLAnchorElement)) {
             return;
         }

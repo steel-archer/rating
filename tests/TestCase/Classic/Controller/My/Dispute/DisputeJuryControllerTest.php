@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\TestCase\Classic\Controller\My\Dispute;
 
+use App\Classic\Entity\TournamentSessionTeamAnswer;
+use App\Classic\Enum\DisputeStatus;
 use App\Classic\Service\SessionResultService;
 use App\Tests\FixturesTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -116,12 +118,17 @@ class DisputeJuryControllerTest extends WebTestCase
         callable $payload,
         int $expectedStatus,
         callable $afterCallback,
+        ?callable $beforeRequest = null,
     ): void {
         $client = static::createClient();
         $objects = self::loadFixtures($fixtures);
 
         if ($loginAs !== null) {
             $client->loginUser($objects[$loginAs]);
+        }
+
+        if ($beforeRequest !== null) {
+            $beforeRequest($objects);
         }
 
         $client->request(
@@ -154,6 +161,34 @@ class DisputeJuryControllerTest extends WebTestCase
             'afterCallback' => static function ($client) {
                 $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
                 static::assertTrue($body['success']);
+            },
+        ];
+
+        yield 'accepted dispute on a removed question gives no point' => [
+            'fixtures' => self::FIXTURES,
+            'loginAs' => 'user_dispute_jury',
+            'uri' => static fn(array $objects) => '/my/disputes/resolve/' . $objects['answer_dispute_alpha_3']->getId(),
+            'payload' => static fn(array $objects) => [
+                'action' => 'accept',
+                'comment' => 'прийнято',
+            ],
+            'expectedStatus' => 200,
+            'afterCallback' => static function ($client, array $objects) {
+                $em = static::getContainer()->get('doctrine')->getManager();
+                $em->clear();
+
+                $answer = $em->find(TournamentSessionTeamAnswer::class, $objects['answer_dispute_alpha_3']->getId());
+                static::assertSame(DisputeStatus::Accepted, $answer->getDisputeStatus());
+                static::assertSame('прийнято', $answer->getDisputeComment());
+                static::assertFalse($answer->isCorrect());
+                static::assertSame(2, $answer->getTournamentSessionTeam()->getScore());
+            },
+            'beforeRequest' => static function (array $objects) {
+                $objects['answer_dispute_alpha_3']->setIsQuestionRemoved(true);
+                $em = static::getContainer()->get('doctrine')->getManager();
+                $em->flush();
+                // The fixture team has no answers in its collection, the request has to load them.
+                $em->clear();
             },
         ];
 

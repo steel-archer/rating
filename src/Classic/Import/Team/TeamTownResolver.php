@@ -7,6 +7,7 @@ namespace App\Classic\Import\Team;
 use App\Classic\Import\DTO\ResolvedTeamDTO;
 use App\Classic\Import\DTO\TeamTownDTO;
 use App\Classic\Import\Enum\TeamTownStatus;
+use App\Classic\Import\Text\ImportTextNormalizer;
 use App\Common\Repository\TownRepository;
 
 /**
@@ -16,8 +17,10 @@ use App\Common\Repository\TownRepository;
  */
 final readonly class TeamTownResolver
 {
-    public function __construct(private TownRepository $townRepository)
-    {
+    public function __construct(
+        private TownRepository $townRepository,
+        private ImportTextNormalizer $normalizer,
+    ) {
     }
 
     /**
@@ -30,7 +33,7 @@ final readonly class TeamTownResolver
         $townNames = [];
         foreach ($this->townRepository->findAll() as $town) {
             $name = $town->getName();
-            $townNames[mb_strtolower($name)][] = $name;
+            $townNames[$this->normalizer->nameKey($name)][] = $name;
         }
 
         $result = [];
@@ -42,7 +45,7 @@ final readonly class TeamTownResolver
     }
 
     /**
-     * @param array<string, list<string>> $townNames town names from the directory by lower-cased name
+     * @param array<string, list<string>> $townNames town names from the directory by their normalized name
      */
     private function resolve(ResolvedTeamDTO $team, array $townNames): TeamTownDTO
     {
@@ -52,7 +55,7 @@ final readonly class TeamTownResolver
 
         $distinctCities = [];
         foreach ($team->cities as $city) {
-            $distinctCities[mb_strtolower($city)] = $city;
+            $distinctCities[$this->normalizer->nameKey($city)] = $city;
         }
 
         return match (count($distinctCities)) {
@@ -67,7 +70,7 @@ final readonly class TeamTownResolver
      */
     private function lookup(ResolvedTeamDTO $team, string $townName, array $townNames): TeamTownDTO
     {
-        $found = $townNames[mb_strtolower($townName)] ?? [];
+        $found = $townNames[$this->normalizer->nameKey($townName)] ?? [];
 
         return match (count($found)) {
             0 => new TeamTownDTO($team->canonicalName, TeamTownStatus::Missing, $townName, $team->cities),

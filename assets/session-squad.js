@@ -422,7 +422,7 @@ function initFormSubmit(form) {
             return;
         }
 
-        if (selectedPlayers.length > 8) {
+        if (selectedPlayers.length > parseInt(/** @type {string} */ (form.dataset.maxPlayers))) {
             status.textContent = trans('squad.error.max_players');
             status.hidden = false;
             return;
