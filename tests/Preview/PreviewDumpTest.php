@@ -85,6 +85,8 @@ final class PreviewDumpTest extends WebTestCase
                         'tournament' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId(),
                         'tournament_detailed' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/detailed',
                         'tournament_sessions' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/sessions',
+                        'session' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId()
+                            . '/sessions/' . $o['session_detailed']->getId(),
                         'my_team' => static fn(): string => '/my/team',
                     ]),
                     new PreviewRole('creator', 'user_creator', [

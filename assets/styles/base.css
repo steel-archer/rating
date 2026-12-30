@@ -288,6 +288,18 @@ input[type="file"] {
 }
 
 /**
+ * Date and time inputs: iOS Safari gives them an intrinsic minimum width
+ * that ignores width: 100%, so they stick out of narrow cards.
+ */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"] {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/**
  * Touch screens: iOS Safari zooms into a field whose font is under 16px, and
  * a finger needs a target of about 44px. Fields without their own font get
  * the page font instead of the 13px browser default.
@@ -301,6 +313,21 @@ input[type="file"] {
 
     .btn {
         min-height: 44px;
+    }
+
+    /**
+     * Without the native look iOS lets the field shrink to its box; the
+     * picker still opens on tap. An empty native field also collapses in
+     * height and centres its value, hence the height and the alignment.
+     */
+    input[type="date"],
+    input[type="datetime-local"],
+    input[type="time"],
+    input[type="month"] {
+        display: block;
+        appearance: none;
+        min-height: 44px;
+        text-align: left;
     }
 
     a.btn {

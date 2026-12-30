@@ -4,7 +4,7 @@
             <p class="empty-state">{{ 'tournament.no_sessions'|trans }}</p>
         {% else %}
             <div class="table-scroll">
-                <table aria-label="{{ 'tournament.sessions'|trans }}">
+                <table class="table-stack" aria-label="{{ 'tournament.sessions'|trans }}">
                     <thead>
                         <tr>
                             <th>{{ 'venue.venue'|trans }}</th>
@@ -20,12 +20,12 @@
                     <tbody>
                         {% for s in sessions %}
                             <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
-                                <td><a href="{{ path('tournament_session_show', {tournamentId: tournament.id, id: s.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ s.venueName }}</a></td>
-                                <td>{{ s.townName }}</td>
-                                <td>{{ s.isOnline ? 'On' : '' }}</td>
-                                <td>{{ s.playedAt ? s.playedAt|date('d.m.Y') : '—' }}</td>
-                                <td>{{ include('_player_link.html.twig', {playerId: s.representativeId, playerName: s.representativeName, hasUser: s.representativeHasUser, turboFrame: true}, with_context: false) }}</td>
-                                <td>
+                                <td class="stack-head"><a href="{{ path('tournament_session_show', {tournamentId: tournament.id, id: s.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ s.venueName }}</a></td>
+                                <td data-label="{{ 'common.town'|trans }}">{{ s.townName }}</td>
+                                <td class="stack-head">{{ s.isOnline ? 'On' : '' }}</td>
+                                <td data-label="{{ 'common.date'|trans }}">{{ s.playedAt ? s.playedAt|date('d.m.Y') : '—' }}</td>
+                                <td data-label="{{ 'venue.representative'|trans }}">{{ include('_player_link.html.twig', {playerId: s.representativeId, playerName: s.representativeName, hasUser: s.representativeHasUser, turboFrame: true}, with_context: false) }}</td>
+                                <td class="stack-full" data-label="{{ 'venue.host'|trans }}">
                                     {% if s.hosts is not empty %}
                                         <ul class="host-list">
                                             {% for host in s.hosts %}
@@ -53,7 +53,7 @@
                                         —
                                     {% endif %}
                                 </td>
-                                <td title="{{ 'session_claim.teams_col_hint'|trans }}">
+                                <td title="{{ 'session_claim.teams_col_hint'|trans }}" data-label="{{ 'session_claim.estimated_teams_short'|trans }}">
                                     {{ teamCounts[s.id] ?? 0 }} / {{ s.estimatedTeams ?? '—' }}
                                 </td>
                             </tr>

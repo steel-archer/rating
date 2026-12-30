@@ -147,9 +147,15 @@ th [data-tooltip]:hover::after {
 }
 
 /**
- * .table-stack: on phones every row becomes a small card. The first cell takes
- * the whole width, the others follow inline with the label from data-label.
- * Header cells with sort links stay visible as a sort bar, the rest is hidden.
+ * .table-stack: on phones every row becomes a small card.
+ * - The head cells form the first line: the first cell, or the cells marked
+ *   .stack-head when a row has any. The other cells wrap below it (an empty
+ *   full-width tr::before is the line break).
+ * - A cell with data-label shows the label before its value; .stack-full
+ *   takes the whole width (squads, long texts).
+ * - Empty cells and cells whose only element is hidden are not shown.
+ * - Header cells with a link or a button (sorting, "show all") stay visible
+ *   as a bar above the cards; the rest of the header is hidden.
  */
 @media (width <= 640px) {
     .table-stack,
@@ -158,13 +164,14 @@ th [data-tooltip]:hover::after {
         display: block;
     }
 
-    .table-stack thead:not(:has(a)) {
+    .table-stack thead:not(:has(a, button)) {
         display: none;
     }
 
     .table-stack thead tr {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 0 20px;
         border-bottom: 1px solid var(--border);
     }
@@ -174,11 +181,12 @@ th [data-tooltip]:hover::after {
         border: 0;
     }
 
-    .table-stack thead th:not(:has(a)) {
+    .table-stack thead th:not(:has(a, button)) {
         display: none;
     }
 
-    .table-stack thead th a {
+    .table-stack thead th a,
+    .table-stack thead th button {
         display: inline-flex;
         align-items: center;
         min-height: 44px;
@@ -188,9 +196,15 @@ th [data-tooltip]:hover::after {
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
-        gap: 4px 12px;
+        gap: 2px 12px;
         padding: 10px 8px;
         border-bottom: 1px solid #f0f0f0;
+    }
+
+    .table-stack tbody tr::before {
+        content: "";
+        flex-basis: 100%;
+        order: 1;
     }
 
     .table-stack tbody tr:last-child {
@@ -198,16 +212,28 @@ th [data-tooltip]:hover::after {
     }
 
     .table-stack td {
+        order: 2;
         padding: 0;
         border: 0;
     }
 
-    .table-stack td:first-child {
-        flex-basis: 100%;
+    .table-stack td:first-child,
+    .table-stack td.stack-head {
+        order: 0;
         font-weight: 500;
     }
 
-    .table-stack td:empty {
+    .table-stack tr:has(> .stack-head) > td:first-child:not(.stack-head) {
+        order: 2;
+        font-weight: inherit;
+    }
+
+    .table-stack td.stack-full {
+        flex-basis: 100%;
+    }
+
+    .table-stack td:empty,
+    .table-stack td:has(> [hidden]:only-child) {
         display: none;
     }
 
@@ -215,6 +241,7 @@ th [data-tooltip]:hover::after {
         content: attr(data-label) ": ";
         color: var(--text-secondary);
         font-size: 0.8125rem;
+        font-weight: 400;
     }
 }
 
