@@ -6,7 +6,8 @@
  *
  * - /__preview            index of roles and pages;
  * - /__preview/role/<role> remembers the role in a cookie and opens its first page;
- * - a GET for a dumped path returns the saved HTML of the chosen role;
+ * - a GET for a dumped path (page or Turbo Frame fragment) returns the saved
+ *   HTML of the chosen role;
  * - every other GET (assets, fonts, other pages) is proxied to the dev server
  *   without a session, so it behaves like an anonymous visitor.
  *
@@ -51,7 +52,7 @@ const indexPage = (role) => `<!DOCTYPE html>
 <h1>Preview</h1>
 <p>Роль зараз: <b>${escapeHtml(role)}</b>. Це знімок фікстурних даних, а не живий сайт.</p>
 ${roles.map((name) => `<h2>${escapeHtml(name)}</h2>
-${manifest.filter((page) => page.role === name).map((page) => `<a href="/__preview/role/${name}?to=${encodeURIComponent(page.path)}">${escapeHtml(page.name)}</a>`).join('\n')}`).join('\n')}
+${manifest.filter((page) => page.role === name && !page.frame).map((page) => `<a href="/__preview/role/${name}?to=${encodeURIComponent(page.path)}">${escapeHtml(page.name)}</a>`).join('\n')}`).join('\n')}
 </body></html>`;
 
 const proxy = async (request, response) => {
@@ -87,7 +88,7 @@ const server = createServer(async (request, response) => {
         const roleMatch = /^\/__preview\/role\/([a-z]+)$/.exec(url.pathname);
         if (roleMatch && roles.includes(roleMatch[1])) {
             const target = url.searchParams.get('to')
-                ?? manifest.find((page) => page.role === roleMatch[1]).path;
+                ?? manifest.find((page) => page.role === roleMatch[1] && !page.frame).path;
             // Only local paths: no open redirect.
             const location = target.startsWith('/') && !target.startsWith('//') ? target : '/';
             response.writeHead(302, {

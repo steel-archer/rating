@@ -40,19 +40,19 @@ final class PreviewDumpTest extends WebTestCase
         $manifest = [];
         foreach ($this->pages() as $role => $pages) {
             $this->loginAs($client, $role, $objects);
+            $fragments = [];
             foreach ($pages as $name => $pathResolver) {
                 $path = $pathResolver($objects);
-                $client->request('GET', $path);
-                $response = $client->getResponse();
-                $file = sprintf('%s__%s.html', $role, $name);
-                file_put_contents($outputDir . '/' . $file, (string) $response->getContent());
-                $manifest[] = [
-                    'role' => $role,
-                    'name' => $name,
-                    'path' => $path,
-                    'status' => $response->getStatusCode(),
-                    'file' => $file,
-                ];
+                $html = $this->dump($client, $outputDir, $manifest, $role, $name, $path, null);
+                foreach ($this->frameSources($html) as $frameId => $framePath) {
+                    $fragments[$framePath] ??= $frameId;
+                }
+            }
+            // Lazy Turbo Frames are fetched under the same role, so the preview
+            // does not have to ask the dev server (no session, different DB).
+            foreach ($fragments as $framePath => $frameId) {
+                $name = 'frame_' . trim((string) preg_replace('/[^a-z0-9]+/i', '_', $framePath), '_');
+                $this->dump($client, $outputDir, $manifest, $role, $name, $framePath, $frameId);
             }
         }
 
@@ -88,7 +88,6 @@ final class PreviewDumpTest extends WebTestCase
                 'players' => static fn(): string => '/players',
                 'player' => static fn(array $o): string => '/player/' . $o['player_shevchenko']->getId(),
                 'tournament' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId(),
-                'tournament_results' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/results',
                 'tournament_detailed' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/detailed',
                 'tournament_sessions' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/sessions',
                 'my_team' => static fn(): string => '/my/team',
@@ -106,6 +105,68 @@ final class PreviewDumpTest extends WebTestCase
                 'moderator_captain_claims' => static fn(): string => '/moderator/captain-claims',
             ],
         ];
+    }
+
+    /**
+     * Requests a path and saves the response body and a manifest entry.
+     *
+     * @param string $outputDir Directory for the HTML files
+     * @param list<array<string, int|string|null>> $manifest Manifest to append the entry to
+     * @param string $role Role the client is logged in as
+     * @param string $name Page name used in the file name
+     * @param string $path URL path with query string
+     * @param string|null $frameId Turbo Frame id when the path is a frame fragment
+     *
+     * @return string Response body
+     */
+    private function dump(
+        KernelBrowser $client,
+        string $outputDir,
+        array &$manifest,
+        string $role,
+        string $name,
+        string $path,
+        ?string $frameId,
+    ): string {
+        $server = $frameId === null ? [] : ['HTTP_TURBO_FRAME' => $frameId];
+        $client->request('GET', $path, [], [], $server);
+        $response = $client->getResponse();
+        $html = (string) $response->getContent();
+        $file = sprintf('%s__%s.html', $role, $name);
+        file_put_contents($outputDir . '/' . $file, $html);
+        $manifest[] = [
+            'role' => $role,
+            'name' => $name,
+            'path' => $path,
+            'status' => $response->getStatusCode(),
+            'file' => $file,
+            'frame' => $frameId,
+        ];
+
+        return $html;
+    }
+
+    /**
+     * Finds lazy Turbo Frames (`<turbo-frame id="..." src="...">`) with local sources.
+     *
+     * @param string $html Page HTML
+     *
+     * @return array<string, string> Frame id => decoded local path
+     */
+    private function frameSources(string $html): array
+    {
+        preg_match_all('/<turbo-frame\b[^>]*>/i', $html, $tags);
+        $sources = [];
+        foreach ($tags[0] as $tag) {
+            if (
+                preg_match('/\bid="([^"]+)"/', $tag, $id) === 1
+                && preg_match('/\bsrc="(\/[^"\/][^"]*)"/', $tag, $src) === 1
+            ) {
+                $sources[$id[1]] = html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5);
+            }
+        }
+
+        return $sources;
     }
 
     /**

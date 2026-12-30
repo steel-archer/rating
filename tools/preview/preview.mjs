@@ -33,8 +33,11 @@ const only = option('only', '');
 const strict = args.includes('--strict');
 const menu = args.includes('--menu');
 
-const manifest = JSON.parse(await readFile(resolve(previewDir, 'manifest.json'), 'utf8'))
-    .filter((page) => page.status === 200)
+const dumped = JSON.parse(await readFile(resolve(previewDir, 'manifest.json'), 'utf8'))
+    .filter((page) => page.status === 200);
+// Turbo Frame fragments are not pages: they are only served to the frames.
+const manifest = dumped
+    .filter((page) => !page.frame)
     .filter((page) => `${page.role}__${page.name}`.includes(only));
 
 if (manifest.length === 0) {
@@ -135,13 +138,14 @@ for (const width of widths) {
             locale: 'uk-UA',
         });
         const bodies = new Map();
-        for (const page of pages) {
+        for (const page of dumped.filter((item) => item.role === role)) {
             bodies.set(page.path, await readFile(resolve(previewDir, page.file), 'utf8'));
         }
         await context.route(`${base}/**`, async (route) => {
             const url = new URL(route.request().url());
             const body = bodies.get(url.pathname + url.search);
-            if (body !== undefined && route.request().resourceType() === 'document') {
+            // Pages are documents, frames are fetched by Turbo.
+            if (body !== undefined && ['document', 'fetch', 'xhr'].includes(route.request().resourceType())) {
                 await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
             } else {
                 await route.continue();
