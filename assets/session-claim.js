@@ -255,9 +255,7 @@ function removeApprovedClaimRow(btn) {
     }
     const card = row.closest('.card');
     row.remove();
-    if (card && card.querySelectorAll('tbody tr').length === 0) {
-        card.remove();
-    }
+    removeCardIfEmpty(card);
 }
 
 /**
@@ -301,6 +299,7 @@ function moveClaimToApproved(btn) {
         approvedSection.appendChild(newCard);
         newCard.querySelector('tbody')?.appendChild(row);
     }
+    restripeRows(row.parentElement);
 
     removeCardIfEmpty(sourceCard);
 }
@@ -350,6 +349,7 @@ function moveClaimToRejected(btn, comment) {
         rejectedSection.appendChild(newCard);
         newCard.querySelector('tbody')?.appendChild(row);
     }
+    restripeRows(row.parentElement);
 
     removeCardIfEmpty(sourceCard);
 }
@@ -417,12 +417,59 @@ function cloneCardShell(sourceCard, newId, keepActionsColumn) {
 }
 
 /**
+ * Text shown in a section of the organizer page once its last card is gone.
+ *
+ * @type {Record<string, string>}
+ */
+const EMPTY_STATE_KEYS = {
+    'pending-section': 'session_claim.no_pending',
+    'approved-section': 'session_claim.no_approved',
+    'rejected-section': 'session_claim.no_rejected',
+};
+
+/**
+ * Removes a card that has no rows left (and shows the section's empty state),
+ * otherwise re-applies the row striping of the remaining rows.
+ *
  * @param {Element|null} card
  */
 function removeCardIfEmpty(card) {
-    if (card && card.querySelectorAll('tbody tr').length === 0) {
-        card.remove();
+    if (!card) {
+        return;
     }
+    if (card.querySelectorAll('tbody tr').length > 0) {
+        restripeRows(card.querySelector('tbody'));
+        return;
+    }
+    const section = card.parentElement;
+    card.remove();
+    showEmptyStateIfNoCards(section);
+}
+
+/**
+ * @param {Element|null} section
+ */
+function showEmptyStateIfNoCards(section) {
+    const key = section ? EMPTY_STATE_KEYS[section.id] : undefined;
+    if (!section || !key || section.querySelector('.card, .empty-state')) {
+        return;
+    }
+    const emptyState = document.createElement('p');
+    emptyState.className = 'empty-state';
+    emptyState.textContent = trans(key);
+    section.appendChild(emptyState);
+}
+
+/**
+ * Re-applies the alternating row background after rows were moved.
+ *
+ * @param {Element|null} tbody
+ */
+function restripeRows(tbody) {
+    tbody?.querySelectorAll(':scope > tr').forEach((row, index) => {
+        row.classList.toggle('row-light', index % 2 === 0);
+        row.classList.toggle('row-dark', index % 2 === 1);
+    });
 }
 
 /**

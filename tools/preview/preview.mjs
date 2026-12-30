@@ -77,9 +77,18 @@ const inspect = () => {
         .filter(visible)
         .filter((element) => parseFloat(getComputedStyle(element).fontSize) < 16)
         .map(label);
-    const smallTargets = [...document.querySelectorAll('button, input[type=submit], select, header nav a, .dropdown-toggle, .btn')]
+    // A text-like button may keep its size and get a 44px hit area from ::before.
+    const hitHeight = (element) => {
+        const before = getComputedStyle(element, '::before');
+        const extra = before.position === 'absolute' ? parseFloat(before.height) || 0 : 0;
+        return Math.max(element.getBoundingClientRect().height, extra);
+    };
+    const targets = 'button, input[type=submit], select, header nav a, .dropdown-toggle, .btn, '
+        + 'input[type=text], input[type=search], input[type=email], input[type=tel], input[type=url], '
+        + 'input[type=number], input[type=password], input[type=date]';
+    const smallTargets = [...document.querySelectorAll(targets)]
         .filter(visible)
-        .filter((element) => element.getBoundingClientRect().height < 44)
+        .filter((element) => hitHeight(element) < 44)
         .map(label);
     return {
         pageOverflow: document.documentElement.scrollWidth > viewport + 1,

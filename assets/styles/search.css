@@ -106,6 +106,12 @@
 }
 
 @media (width <= 640px) {
+    .form-group > .search-input {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
     .search-row > .search-input,
     .search-row > .suggest-wrapper,
     .search-row > .search-btn {

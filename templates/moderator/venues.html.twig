@@ -18,7 +18,7 @@
     {% else %}
         <div class="card card-wide">
             <div class="table-scroll">
-                <table aria-label="{{ 'moderator.venues'|trans }}">
+                <table class="table-stack" aria-label="{{ 'moderator.venues'|trans }}">
                     <thead>
                         <tr>
                             <th>{{ 'common.name'|trans }}</th>
@@ -33,8 +33,8 @@
                         {% for venue in venues %}
                             <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}" data-venue-id="{{ venue.id }}">
                                 <td>{{ venue.name }}</td>
-                                <td>{{ venue.townName }}</td>
-                                <td>
+                                <td data-label="{{ 'common.town'|trans }}">{{ venue.townName }}</td>
+                                <td class="stack-full" data-label="{{ 'venue.info'|trans }}">
                                     {% if venue.url %}
                                         {% set safeUrl = venue.url|safe_url %}
                                         <div>
@@ -52,15 +52,15 @@
                                         —
                                     {% endif %}
                                 </td>
-                                <td>
+                                <td data-label="{{ 'venue.representative'|trans }}">
                                     {% if venue.createdByPlayerId %}
                                         {{ include('_player_link.html.twig', {playerId: venue.createdByPlayerId, playerName: venue.createdByPlayerName, hasUser: true}, with_context: false) }}
                                     {% else %}
                                         —
                                     {% endif %}
                                 </td>
-                                <td>{{ venue.createdAt|date('d.m.Y H:i') }}</td>
-                                <td>
+                                <td data-label="{{ 'common.date'|trans }}">{{ venue.createdAt|date('d.m.Y H:i') }}</td>
+                                <td class="stack-actions">
                                     <button type="button" class="btn btn-approve" data-venue-approve="{{ venue.id }}">{{ 'moderator.approve'|trans }}</button>
                                     <button type="button" class="btn btn-reject" data-venue-reject="{{ venue.id }}">{{ 'moderator.reject'|trans }}</button>
                                 </td>

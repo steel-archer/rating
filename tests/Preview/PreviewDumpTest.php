@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Preview;
 
 use App\Tests\FixturesTrait;
+use Closure;
 use JsonException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -98,8 +99,50 @@ final class PreviewDumpTest extends WebTestCase
                     new PreviewRole('moderator', 'user_moderator', [
                         'moderator_player_claims' => static fn(): string => '/moderator/player-claims',
                         'moderator_tournaments' => static fn(): string => '/moderator/tournaments',
+                    ]),
+                ],
+            ),
+            new PreviewScenario(
+                ['Entity/base.yaml', 'Entity/users.yaml', 'Entity/my_venues.yaml'],
+                [
+                    new PreviewRole('venue_moderator', 'user_moderator', [
                         'moderator_venues' => static fn(): string => '/moderator/venues',
                     ]),
+                ],
+            ),
+            new PreviewScenario(
+                [
+                    'Entity/base.yaml',
+                    'Entity/tournaments.yaml',
+                    'Entity/users.yaml',
+                    'Entity/player_claims_similarity.yaml',
+                    'Entity/preview_claimant.yaml',
+                ],
+                [
+                    /**
+                     * The user's name prefills the form, so its JS asks for similar players
+                     * (the same URL as player-claim-form.js builds). The manual search shows
+                     * results only after a submit, so that frame is put into the second dump;
+                     * the query parameter only tells the two dumps of the same page apart.
+                     */
+                    new PreviewRole(
+                        'claimant',
+                        'user_preview_claimant',
+                        [
+                            'player_claim' => static fn(): string => '/player-claim',
+                            'player_claim_search' => static fn(): string => '/player-claim?preview=search',
+                        ],
+                        [
+                            'player_claim_search' => [
+                                'claim-search' => static fn(): string => '/player-claim/search?'
+                                    . http_build_query(['lastName' => 'Фран']),
+                            ],
+                        ],
+                        [
+                            'claim-similar' => static fn(): string => '/player-claim/similar?'
+                                . http_build_query(['lastName' => 'Адамс', 'firstName' => 'Тетяна']),
+                        ],
+                    ),
                 ],
             ),
             new PreviewScenario(
@@ -184,13 +227,17 @@ final class PreviewDumpTest extends WebTestCase
         }
         $fragments = [];
         foreach ($role->pages as $name => $pathResolver) {
-            $html = $this->dump($client, $outputDir, $manifest, $role->name, $name, $pathResolver($objects), null);
+            $injected = array_map(static fn(Closure $resolver): string => $resolver($objects), $role->frames[$name] ?? []);
+            $html = $this->dump($client, $outputDir, $manifest, $role->name, $name, $pathResolver($objects), null, $injected);
             foreach ($this->frameSources($html) as $frameId => $framePath) {
                 $fragments[$framePath] ??= $frameId;
             }
         }
         // Lazy Turbo Frames are fetched under the same role, so the preview
         // does not have to ask the dev server (no session, different DB).
+        foreach ($role->requestedFrames as $frameId => $pathResolver) {
+            $fragments[$pathResolver($objects)] ??= $frameId;
+        }
         foreach ($fragments as $framePath => $frameId) {
             $name = 'frame_' . trim((string) preg_replace('/[^a-z0-9]+/i', '_', $framePath), '_');
             $this->dump($client, $outputDir, $manifest, $role->name, $name, $framePath, $frameId);
@@ -207,6 +254,7 @@ final class PreviewDumpTest extends WebTestCase
      * @param string $name Page name used in the file name
      * @param string $path URL path with query string
      * @param string|null $frameId Turbo Frame id when the path is a frame fragment
+     * @param array<string, string> $injectedFrames Frame id => fragment path to put into the page
      *
      * @return string Response body
      */
@@ -218,21 +266,61 @@ final class PreviewDumpTest extends WebTestCase
         string $name,
         string $path,
         ?string $frameId,
+        array $injectedFrames = [],
     ): string {
         $server = $frameId === null ? [] : ['HTTP_TURBO_FRAME' => $frameId];
         $client->request('GET', $path, [], [], $server);
         $response = $client->getResponse();
+        $status = $response->getStatusCode();
         $html = (string) $response->getContent();
+        foreach ($injectedFrames as $injectedId => $fragmentPath) {
+            $client->request('GET', $fragmentPath, [], [], ['HTTP_TURBO_FRAME' => $injectedId]);
+            self::assertResponseIsSuccessful(sprintf('Fragment %s for %s', $fragmentPath, $path));
+            $html = $this->injectFrame($html, $injectedId, (string) $client->getResponse()->getContent());
+        }
         $file = sprintf('%s__%s.html', $role, $name);
         file_put_contents($outputDir . '/' . $file, $html);
         $manifest[] = [
             'role' => $role,
             'name' => $name,
             'path' => $path,
-            'status' => $response->getStatusCode(),
+            'status' => $status,
             'file' => $file,
             'frame' => $frameId,
         ];
+
+        return $html;
+    }
+
+    /**
+     * Replaces the frame with the given id in the page by the same frame from a
+     * fragment response and opens the <details> that wraps it, if any.
+     *
+     * @param string $pageHtml Page HTML with an empty (or initial) frame
+     * @param string $frameId Turbo Frame id
+     * @param string $fragmentHtml Fragment response that contains the frame
+     *
+     * @return string Page HTML with the fragment in place
+     */
+    private function injectFrame(string $pageHtml, string $frameId, string $fragmentHtml): string
+    {
+        // The frames of the preview pages are not nested, so the first closing tag ends the frame.
+        $pattern = '/<turbo-frame\b[^>]*\bid="' . preg_quote($frameId, '/') . '"[^>]*>.*?<\/turbo-frame>/s';
+        self::assertSame(1, preg_match($pattern, $fragmentHtml, $fragment), 'Frame ' . $frameId . ' in the fragment');
+        self::assertSame(
+            1,
+            preg_match($pattern, $pageHtml, $match, PREG_OFFSET_CAPTURE),
+            'Frame ' . $frameId . ' in the page',
+        );
+        $offset = $match[0][1];
+        $html = substr_replace($pageHtml, $fragment[0], $offset, strlen($match[0][0]));
+
+        $before = substr($html, 0, $offset);
+        $detailsStart = strrpos($before, '<details');
+        $detailsEnd = strrpos($before, '</details>');
+        if ($detailsStart !== false && ($detailsEnd === false || $detailsEnd < $detailsStart)) {
+            $html = substr_replace($html, '<details open', $detailsStart, strlen('<details'));
+        }
 
         return $html;
     }

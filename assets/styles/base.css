@@ -315,6 +315,41 @@ input[type="month"] {
         min-height: 44px;
     }
 
+    select,
+    input[type="text"],
+    input[type="search"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="url"],
+    input[type="number"],
+    input[type="password"] {
+        min-height: 44px;
+    }
+
+    /**
+     * Text-like buttons sit inside table rows and text, so they keep their
+     * size and get an invisible 44px hit area around them instead.
+     */
+    .btn-toggle-text,
+    .btn-link,
+    .btn-remove,
+    .btn-contacts {
+        position: relative;
+    }
+
+    .btn-toggle-text::before,
+    .btn-link::before,
+    .btn-remove::before,
+    .btn-contacts::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: 44px;
+        transform: translate(-50%, -50%);
+    }
+
     /**
      * Without the native look iOS lets the field shrink to its box; the
      * picker still opens on tap. An empty native field also collapses in

@@ -139,6 +139,12 @@ th [data-tooltip]:hover::after {
     max-width: 100%;
 }
 
+/* A button in a narrow column must not break into one word per line. */
+td .btn,
+td .search-btn {
+    white-space: nowrap;
+}
+
 @media (width <= 640px) {
     th,
     td {
