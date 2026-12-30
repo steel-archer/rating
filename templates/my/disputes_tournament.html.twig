@@ -12,7 +12,7 @@
     {% if disputes is not empty %}
         <div class="card card-wide">
             <div class="table-scroll">
-                <table aria-label="{{ 'dispute.jury_title'|trans }}">
+                <table class="table-stack" aria-label="{{ 'dispute.jury_title'|trans }}">
                     <thead>
                         <tr>
                             <th>{{ 'dispute.question_number'|trans }}</th>
@@ -25,18 +25,18 @@
                     <tbody>
                         {% for dispute in disputes %}
                             <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}" data-dispute-id="{{ dispute.id }}">
-                                <td>{{ dispute.questionNumber }}</td>
-                                <td>{{ dispute.text }}</td>
-                                <td><span class="badge badge-dispute-{{ dispute.status }}">{{ ('dispute.status.' ~ dispute.status)|trans }}</span></td>
-                                <td class="dispute-comment-cell">{{ dispute.comment ?? '—' }}</td>
-                                <td>
-                                    {% if dispute.status == 'submitted' %}
+                                <td class="stack-head" data-label="{{ 'dispute.question_number'|trans }}">{{ dispute.questionNumber }}</td>
+                                <td class="stack-full" data-label="{{ 'dispute.answer_text'|trans }}">{{ dispute.text }}</td>
+                                <td class="stack-head"><span class="badge badge-dispute-{{ dispute.status }}">{{ ('dispute.status.' ~ dispute.status)|trans }}</span></td>
+                                <td class="dispute-comment-cell stack-full" data-label="{{ 'dispute.comment'|trans }}">{{ dispute.comment ?? '—' }}</td>
+                                <td class="stack-actions">
+                                    {%- if dispute.status == 'submitted' %}
                                         <div class="dispute-actions">
-                                            <input type="text" class="dispute-comment-input" placeholder="{{ 'dispute.comment'|trans }}" maxlength="500">
+                                            <input type="text" class="search-input dispute-comment-input" placeholder="{{ 'dispute.comment'|trans }}" maxlength="500">
                                             <button type="button" class="btn btn-small btn-success" data-dispute-resolve="{{ path('my_dispute_resolve', {id: dispute.id}) }}" data-action="accept">{{ 'dispute.accept'|trans }}</button>
                                             <button type="button" class="btn btn-small btn-reject" data-dispute-resolve="{{ path('my_dispute_resolve', {id: dispute.id}) }}" data-action="reject">{{ 'dispute.reject'|trans }}</button>
                                         </div>
-                                    {% endif %}
+                                    {% endif -%}
                                 </td>
                             </tr>
                         {% endfor %}

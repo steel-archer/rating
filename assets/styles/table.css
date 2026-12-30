@@ -256,8 +256,16 @@ th [data-tooltip]:hover::after {
     }
 
     .table-stack td.stack-actions > .moderation-actions,
-    .table-stack td.stack-actions > .reject-comment {
+    .table-stack td.stack-actions > .reject-comment,
+    .table-stack td.stack-actions > .dispute-actions,
+    .table-stack td.stack-actions > .appeal-actions {
         flex-basis: 100%;
+    }
+
+    .table-stack .dispute-comment-input,
+    .table-stack .appeal-verdict-input {
+        flex: 1 1 100%;
+        width: 100%;
     }
 
     .table-stack td:empty,

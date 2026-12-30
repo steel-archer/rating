@@ -325,6 +325,7 @@
     font-weight: 500;
     padding: 3px 10px;
     border-radius: 12px;
+    white-space: nowrap;
 }
 
 .badge-draft {
@@ -357,17 +358,20 @@
     color: #3730a3;
 }
 
-.badge-dispute-submitted {
+.badge-dispute-submitted,
+.badge-appeal-pending {
     background: #fef3c7;
     color: #92400e;
 }
 
-.badge-dispute-accepted {
+.badge-dispute-accepted,
+.badge-appeal-accepted {
     background: #d1fae5;
     color: #065f46;
 }
 
-.badge-dispute-rejected {
+.badge-dispute-rejected,
+.badge-appeal-rejected {
     background: #fee2e2;
     color: #991b1b;
 }
@@ -410,7 +414,8 @@
     font-weight: 600;
 }
 
-.dispute-actions {
+.dispute-actions,
+.appeal-actions {
     display: flex;
     gap: 8px;
     align-items: center;
@@ -419,7 +424,14 @@
 
 .dispute-comment-input {
     width: 200px;
-    font-size: 0.875rem;
+}
+
+/* Jury verdict: a .search-input that grows with the text. */
+.appeal-verdict-input {
+    width: 260px;
+    height: auto;
+    min-height: 64px;
+    resize: vertical;
 }
 
 #dispute-create-form {
@@ -753,12 +765,6 @@
 .badge-mixed {
     background: #fef3c7;
     color: #92400e;
-}
-
-@media (pointer: coarse) {
-    .dispute-comment-input {
-        font-size: 0.9375rem;
-    }
 }
 
 @media (width <= 640px) {
