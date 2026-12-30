@@ -18,3 +18,4 @@
 .kiro/settings/mcp.json
 .kiro/steering/mcp.md
 /docker-compose.prodcheck.yml
+/tools/preview/node_modules/

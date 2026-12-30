@@ -22,6 +22,7 @@
         <testsuite name="Project Test Suite">
             <directory>tests</directory>
             <exclude>tests/Architecture</exclude>
+            <exclude>tests/Preview</exclude>
         </testsuite>
     </testsuites>
 
