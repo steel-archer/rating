@@ -93,3 +93,28 @@
 .suggest-item-hint {
     color: #6b7280;
 }
+
+@media (pointer: coarse) {
+    .search-input,
+    .search-row .checkbox-label {
+        height: 44px;
+    }
+
+    .search-btn {
+        min-height: 44px;
+    }
+}
+
+@media (width <= 640px) {
+    .search-row > .search-input,
+    .search-row > .suggest-wrapper,
+    .search-row > .search-btn {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .search-row > .suggest-wrapper > .search-input {
+        width: 100%;
+        min-width: 0;
+    }
+}

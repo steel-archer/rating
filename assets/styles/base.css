@@ -281,3 +281,31 @@ a:hover {
 .nowrap {
     white-space: nowrap;
 }
+
+/* Unstyled file inputs are as wide as their text; keep them inside the card. */
+input[type="file"] {
+    max-width: 100%;
+}
+
+/**
+ * Touch screens: iOS Safari zooms into a field whose font is under 16px, and
+ * a finger needs a target of about 44px. Fields without their own font get
+ * the page font instead of the 13px browser default.
+ */
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: 1rem;
+    }
+
+    .btn {
+        min-height: 44px;
+    }
+
+    a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+}

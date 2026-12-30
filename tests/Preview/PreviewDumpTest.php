@@ -25,6 +25,7 @@ final class PreviewDumpTest extends WebTestCase
         'Entity/tournaments_detailed.yaml',
         'Entity/my_tournaments.yaml',
         'Entity/player_claims_proposal.yaml',
+        'Entity/tournament_moderation.yaml',
     ];
 
     /**

@@ -754,3 +754,15 @@
     background: #fef3c7;
     color: #92400e;
 }
+
+@media (pointer: coarse) {
+    .dispute-comment-input {
+        font-size: 0.9375rem;
+    }
+}
+
+@media (width <= 640px) {
+    .format-options {
+        flex-direction: column;
+    }
+}

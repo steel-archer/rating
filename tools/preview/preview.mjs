@@ -73,7 +73,7 @@ const inspect = () => {
             overflowing.push(`${label(element)} (+${Math.round(rect.right - viewport)}px)`);
         }
     }
-    const smallFontFields = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')]
+    const smallFontFields = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea')]
         .filter(visible)
         .filter((element) => parseFloat(getComputedStyle(element).fontSize) < 16)
         .map(label);
