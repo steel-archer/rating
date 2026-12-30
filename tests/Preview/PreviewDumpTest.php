@@ -19,41 +19,25 @@ final class PreviewDumpTest extends WebTestCase
 {
     use FixturesTrait;
 
-    private const array FIXTURES = [
-        'Entity/base.yaml',
-        'Entity/users.yaml',
-        'Entity/tournaments_detailed.yaml',
-        'Entity/my_tournaments.yaml',
-        'Entity/player_claims_proposal.yaml',
-        'Entity/tournament_moderation.yaml',
-    ];
-
     /**
      * @throws JsonException
      */
     public function testDumpPages(): void
     {
         $client = static::createClient();
-        $objects = self::loadFixtures(self::FIXTURES);
         $outputDir = dirname(__DIR__, 2) . '/var/preview';
         $this->resetOutputDir($outputDir);
 
         $manifest = [];
-        foreach ($this->pages() as $role => $pages) {
-            $this->loginAs($client, $role, $objects);
-            $fragments = [];
-            foreach ($pages as $name => $pathResolver) {
-                $path = $pathResolver($objects);
-                $html = $this->dump($client, $outputDir, $manifest, $role, $name, $path, null);
-                foreach ($this->frameSources($html) as $frameId => $framePath) {
-                    $fragments[$framePath] ??= $frameId;
-                }
-            }
-            // Lazy Turbo Frames are fetched under the same role, so the preview
-            // does not have to ask the dev server (no session, different DB).
-            foreach ($fragments as $framePath => $frameId) {
-                $name = 'frame_' . trim((string) preg_replace('/[^a-z0-9]+/i', '_', $framePath), '_');
-                $this->dump($client, $outputDir, $manifest, $role, $name, $framePath, $frameId);
+        $roleNames = [];
+        foreach ($this->scenarios() as $scenario) {
+            // Entities of the previous scenario are purged from the database.
+            static::getContainer()->get('doctrine')->getManager()->clear();
+            $objects = self::loadFixtures($scenario->fixtures);
+            foreach ($scenario->roles as $role) {
+                self::assertArrayNotHasKey($role->name, $roleNames, 'Preview role names must be unique');
+                $roleNames[$role->name] = true;
+                $this->dumpRole($client, $outputDir, $manifest, $role, $objects);
             }
         }
 
@@ -66,51 +50,155 @@ final class PreviewDumpTest extends WebTestCase
     }
 
     /**
-     * Role => page name => resolver of the URL path.
+     * Scenarios with their roles and pages.
      * Add pages here when a new screen needs a visual check.
      *
-     * @return array<string, array<string, callable(array<string, object>): string>>
+     * @return list<PreviewScenario>
      */
-    private function pages(): array
+    private function scenarios(): array
     {
         return [
-            'anonymous' => [
-                'home' => static fn(): string => '/',
-                'tournaments' => static fn(): string => '/tournaments',
-                'teams' => static fn(): string => '/teams',
-                'venues' => static fn(): string => '/venues',
-                'license' => static fn(): string => '/license',
-                'tournament' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId(),
-                'team' => static fn(array $o): string => '/team/' . $o['team_alpha']->getId(),
-                'venue' => static fn(array $o): string => '/venue/' . $o['venue_kyiv']->getId(),
-            ],
-            'player' => [
-                'home' => static fn(): string => '/',
-                'players' => static fn(): string => '/players',
-                'player' => static fn(array $o): string => '/player/' . $o['player_shevchenko']->getId(),
-                'tournament' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId(),
-                'tournament_detailed' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/detailed',
-                'tournament_sessions' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/sessions',
-                'my_team' => static fn(): string => '/my/team',
-            ],
-            'creator' => [
-                'my_tournaments' => static fn(): string => '/my/tournaments',
-                'my_tournament_new' => static fn(): string => '/my/tournaments/new',
-                'my_tournament_edit' => static fn(array $o): string => '/my/tournaments/' . $o['tournament_draft']->getId() . '/edit',
-                'my_venues' => static fn(): string => '/my/venues',
-            ],
-            'moderator' => [
-                'moderator_player_claims' => static fn(): string => '/moderator/player-claims',
-                'moderator_tournaments' => static fn(): string => '/moderator/tournaments',
-                'moderator_venues' => static fn(): string => '/moderator/venues',
-                'moderator_captain_claims' => static fn(): string => '/moderator/captain-claims',
-            ],
+            new PreviewScenario(
+                [
+                    'Entity/base.yaml',
+                    'Entity/users.yaml',
+                    'Entity/tournaments_detailed.yaml',
+                    'Entity/my_tournaments.yaml',
+                    'Entity/player_claims_proposal.yaml',
+                    'Entity/tournament_moderation.yaml',
+                ],
+                [
+                    new PreviewRole('anonymous', null, [
+                        'home' => static fn(): string => '/',
+                        'tournaments' => static fn(): string => '/tournaments',
+                        'teams' => static fn(): string => '/teams',
+                        'venues' => static fn(): string => '/venues',
+                        'license' => static fn(): string => '/license',
+                        'tournament' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId(),
+                        'team' => static fn(array $o): string => '/team/' . $o['team_alpha']->getId(),
+                        'venue' => static fn(array $o): string => '/venue/' . $o['venue_kyiv']->getId(),
+                    ]),
+                    new PreviewRole('player', 'user_with_player', [
+                        'home' => static fn(): string => '/',
+                        'players' => static fn(): string => '/players',
+                        'player' => static fn(array $o): string => '/player/' . $o['player_shevchenko']->getId(),
+                        'tournament' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId(),
+                        'tournament_detailed' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/detailed',
+                        'tournament_sessions' => static fn(array $o): string => '/tournament/' . $o['tournament_detailed']->getId() . '/sessions',
+                        'my_team' => static fn(): string => '/my/team',
+                    ]),
+                    new PreviewRole('creator', 'user_creator', [
+                        'my_tournaments' => static fn(): string => '/my/tournaments',
+                        'my_tournament_new' => static fn(): string => '/my/tournaments/new',
+                        'my_tournament_edit' => static fn(array $o): string => '/my/tournaments/' . $o['tournament_draft']->getId() . '/edit',
+                        'my_venues' => static fn(): string => '/my/venues',
+                    ]),
+                    new PreviewRole('moderator', 'user_moderator', [
+                        'moderator_player_claims' => static fn(): string => '/moderator/player-claims',
+                        'moderator_tournaments' => static fn(): string => '/moderator/tournaments',
+                        'moderator_venues' => static fn(): string => '/moderator/venues',
+                    ]),
+                ],
+            ),
+            new PreviewScenario(
+                ['Entity/base.yaml', 'Entity/captain_claims.yaml'],
+                [
+                    new PreviewRole('cc_moderator', 'user_cc_moderator', [
+                        'moderator_captain_claims' => static fn(): string => '/moderator/captain-claims',
+                    ]),
+                ],
+            ),
+            new PreviewScenario(
+                ['Entity/base.yaml', 'Entity/team_management.yaml'],
+                [
+                    new PreviewRole('captain', 'user_captain', [
+                        'my_team' => static fn(): string => '/my/team',
+                    ]),
+                ],
+            ),
+            new PreviewScenario(
+                ['Entity/base.yaml', 'Entity/session_claims.yaml'],
+                [
+                    new PreviewRole('representative', 'user_representative', [
+                        'my_session_claims' => static fn(): string => '/my/session-claims',
+                        'my_session_claim_edit' => static fn(array $o): string => '/my/session-claims/' . $o['session_approved']->getId() . '/edit',
+                        'my_session_claim_squad' => static fn(array $o): string => '/my/session-claims/' . $o['session_approved']->getId() . '/squad',
+                        'my_hosted_sessions' => static fn(): string => '/my/hosted-sessions',
+                    ]),
+                    new PreviewRole('organizer', 'user_organizer', [
+                        'my_tournament_claims' => static fn(): string => '/my/tournament-claims',
+                        'tournament_sessions' => static fn(array $o): string => '/tournament/' . $o['tournament_session_test']->getId() . '/sessions',
+                    ]),
+                ],
+            ),
+            new PreviewScenario(
+                ['Entity/base.yaml', 'Entity/disputes.yaml'],
+                [
+                    new PreviewRole('dispute_rep', 'user_dispute_rep', [
+                        'my_session_claim_disputes' => static fn(array $o): string => '/my/session-claims/' . $o['session_dispute']->getId() . '/disputes',
+                        'tournament_disputes' => static fn(array $o): string => '/tournament/' . $o['tournament_dispute']->getId() . '/disputes',
+                    ]),
+                    new PreviewRole('dispute_jury', 'user_dispute_jury', [
+                        'my_disputes' => static fn(): string => '/my/disputes',
+                        'my_disputes_tournament' => static fn(array $o): string => '/my/disputes/' . $o['tournament_dispute']->getId(),
+                    ]),
+                ],
+            ),
+            new PreviewScenario(
+                ['Entity/base.yaml', 'Entity/appeals.yaml'],
+                [
+                    new PreviewRole('appeal_player', 'user_appeal_player', [
+                        'tournament_appeals' => static fn(array $o): string => '/tournament/' . $o['tournament_appeal']->getId() . '/appeals',
+                        'tournament_appeal_create' => static fn(array $o): string => '/tournament/' . $o['tournament_appeal']->getId() . '/appeals/create',
+                    ]),
+                    new PreviewRole('appeal_jury', 'user_appeal_jury', [
+                        'my_appeals' => static fn(): string => '/my/appeals',
+                        'my_appeals_tournament' => static fn(array $o): string => '/my/appeals/' . $o['tournament_appeal']->getId(),
+                    ]),
+                ],
+            ),
         ];
+    }
+
+    /**
+     * Dumps the pages of a role and the lazy Turbo Frames found on them.
+     *
+     * @param KernelBrowser $client HTTP client
+     * @param string $outputDir Directory for the HTML files
+     * @param list<array<string, int|string|null>> $manifest Manifest to append the entries to
+     * @param PreviewRole $role Role to log in as
+     * @param array<string, object> $objects Loaded fixtures
+     */
+    private function dumpRole(
+        KernelBrowser $client,
+        string $outputDir,
+        array &$manifest,
+        PreviewRole $role,
+        array $objects,
+    ): void {
+        $client->getCookieJar()->clear();
+        if ($role->userReference !== null) {
+            $client->loginUser($objects[$role->userReference]);
+        }
+        $fragments = [];
+        foreach ($role->pages as $name => $pathResolver) {
+            $html = $this->dump($client, $outputDir, $manifest, $role->name, $name, $pathResolver($objects), null);
+            foreach ($this->frameSources($html) as $frameId => $framePath) {
+                $fragments[$framePath] ??= $frameId;
+            }
+        }
+        // Lazy Turbo Frames are fetched under the same role, so the preview
+        // does not have to ask the dev server (no session, different DB).
+        foreach ($fragments as $framePath => $frameId) {
+            $name = 'frame_' . trim((string) preg_replace('/[^a-z0-9]+/i', '_', $framePath), '_');
+            $this->dump($client, $outputDir, $manifest, $role->name, $name, $framePath, $frameId);
+        }
     }
 
     /**
      * Requests a path and saves the response body and a manifest entry.
      *
+     * @param KernelBrowser $client HTTP client
      * @param string $outputDir Directory for the HTML files
      * @param list<array<string, int|string|null>> $manifest Manifest to append the entry to
      * @param string $role Role the client is logged in as
@@ -168,24 +256,6 @@ final class PreviewDumpTest extends WebTestCase
         }
 
         return $sources;
-    }
-
-    /**
-     * @param array<string, object> $objects
-     */
-    private function loginAs(KernelBrowser $client, string $role, array $objects): void
-    {
-        $client->getCookieJar()->clear();
-        $userReference = match ($role) {
-            'player' => 'user_with_player',
-            'creator' => 'user_creator',
-            'moderator' => 'user_moderator',
-            'admin' => 'user_admin',
-            default => null,
-        };
-        if ($userReference !== null) {
-            $client->loginUser($objects[$userReference]);
-        }
     }
 
     private function resetOutputDir(string $outputDir): void

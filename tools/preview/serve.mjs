@@ -39,7 +39,7 @@ const escapeHtml = (text) => text.replace(/[&<>"]/g, (char) => (
 ));
 
 const currentRole = (request) => {
-    const match = /(?:^|;\s*)preview_role=([a-z]+)/.exec(request.headers.cookie ?? '');
+    const match = /(?:^|;\s*)preview_role=([a-z_]+)/.exec(request.headers.cookie ?? '');
     return match && roles.includes(match[1]) ? match[1] : 'anonymous';
 };
 
@@ -85,7 +85,7 @@ const server = createServer(async (request, response) => {
             response.end(indexPage(currentRole(request)));
             return;
         }
-        const roleMatch = /^\/__preview\/role\/([a-z]+)$/.exec(url.pathname);
+        const roleMatch = /^\/__preview\/role\/([a-z_]+)$/.exec(url.pathname);
         if (roleMatch && roles.includes(roleMatch[1])) {
             const target = url.searchParams.get('to')
                 ?? manifest.find((page) => page.role === roleMatch[1] && !page.frame).path;
