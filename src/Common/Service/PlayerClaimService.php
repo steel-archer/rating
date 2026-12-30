@@ -9,6 +9,7 @@ use App\Common\DTO\Request\PlayerClaimRequestDTO;
 use App\Common\DTO\Response\Player\PlayerFieldChangeDTO;
 use App\Common\Entity\Country;
 use App\Common\Entity\Player;
+use App\Common\Entity\PlayerChange;
 use App\Common\Entity\PlayerClaim;
 use App\Common\Entity\Town;
 use App\Common\Enum\PlayerClaimField;
@@ -23,7 +24,6 @@ use App\Common\Entity\User;
 use App\Common\Enum\CacheTag;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Cache\InvalidArgumentException;
-use Psr\Log\LoggerInterface;
 use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 class PlayerClaimService
@@ -36,7 +36,6 @@ class PlayerClaimService
         private TownRepository $townRepository,
         private CountryRepository $countryRepository,
         private TagAwareCacheInterface $cache,
-        private LoggerInterface $logger,
     ) {
     }
 
@@ -89,6 +88,8 @@ class PlayerClaimService
 
         $claim->getUser()->setPlayer($player);
         $claim->setStatus(PlayerClaimStatus::Approved);
+        // Saved together with the approval, so a change never goes unrecorded.
+        $this->recordChanges($claim, $player, $changes, $moderator);
 
         $this->em->flush();
         $this->claimRepository->rejectOtherPendingClaims($claim);
@@ -99,7 +100,6 @@ class PlayerClaimService
             // An existing player was changed, so everything cached about them is stale.
             $tags[] = CacheTag::player($player->getId());
             $tags[] = CacheTag::playerSquad($player->getId());
-            $this->logChanges($claim, $player, $changes, $moderator);
         }
 
         if ($townCreated) {
@@ -442,20 +442,18 @@ class PlayerClaimService
      * @param list<PlayerFieldChangeDTO> $changes
      * @param User|null $moderator
      */
-    private function logChanges(PlayerClaim $claim, Player $player, array $changes, ?User $moderator): void
+    private function recordChanges(PlayerClaim $claim, Player $player, array $changes, ?User $moderator): void
     {
-        $this->logger->info('Player data changed by an approved claim.', [
-            'claimId' => $claim->getId(),
-            'playerId' => $player->getId(),
-            'moderatorId' => $moderator?->getId(),
-            'changes' => array_map(
-                static fn(PlayerFieldChangeDTO $change): array => [
-                    'field' => $change->field->value,
-                    'old' => $change->oldValue,
-                    'new' => $change->newValue,
-                ],
-                $changes,
-            ),
-        ]);
+        foreach ($changes as $change) {
+            $this->em->persist(
+                (new PlayerChange())
+                    ->setPlayer($player)
+                    ->setClaim($claim)
+                    ->setModerator($moderator === null ? null : $this->em->getReference(User::class, $moderator->getId()))
+                    ->setField($change->field)
+                    ->setOldValue($change->oldValue)
+                    ->setNewValue($change->newValue),
+            );
+        }
     }
 }

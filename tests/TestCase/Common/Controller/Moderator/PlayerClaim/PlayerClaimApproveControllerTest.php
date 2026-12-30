@@ -6,23 +6,17 @@ namespace App\Tests\TestCase\Common\Controller\Moderator\PlayerClaim;
 
 use App\Classic\Service\PlayerService;
 use App\Common\Entity\Player;
+use App\Common\Entity\PlayerChange;
 use App\Common\Entity\PlayerClaim;
 use App\Common\Entity\User;
 use App\Common\Enum\PlayerClaimStatus;
-use App\Common\Repository\CountryRepository;
-use App\Common\Repository\PlayerClaimRepository;
-use App\Common\Repository\PlayerRepository;
 use App\Common\Repository\TownRepository;
-use App\Common\Repository\UserRepository;
 use App\Common\Service\PlayerClaimService;
 use App\Tests\FixturesTrait;
-use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 class PlayerClaimApproveControllerTest extends WebTestCase
 {
@@ -92,7 +86,7 @@ class PlayerClaimApproveControllerTest extends WebTestCase
         static::assertSame('Дублікатенко Петро Олегович', $profile->fullName);
     }
 
-    public function testApprovingCorrectionsRefreshesCachedProfileAndLogsChanges(): void
+    public function testApprovingCorrectionsRefreshesCachedProfileAndRecordsChanges(): void
     {
         $client = static::createClient();
         $client->disableReboot();
@@ -104,33 +98,6 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             'Entity/player_claims_proposal.yaml',
         ]);
         $client->loginUser($objects['user_admin']);
-
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(static::once())
-            ->method('info')
-            ->with(
-                static::stringContains('Player data changed'),
-                static::callback(static function (array $context) use ($objects): bool {
-                    return $context['playerId'] === $objects['player_proposal_partial']->getId()
-                        && $context['claimId'] === $objects['player_claim_proposal_partial']->getId()
-                        && $context['moderatorId'] === $objects['user_admin']->getId()
-                        && $context['changes'] === [
-                            ['field' => 'lastName', 'old' => 'Мельничук', 'new' => 'Мельник'],
-                        ];
-                }),
-            );
-        // The logger is already built by the kernel, so the service that logs is rebuilt around the mock.
-        $container = static::getContainer();
-        $container->set(PlayerClaimService::class, new PlayerClaimService(
-            $container->get(EntityManagerInterface::class),
-            $container->get(UserRepository::class),
-            $container->get(PlayerRepository::class),
-            $container->get(PlayerClaimRepository::class),
-            $container->get(TownRepository::class),
-            $container->get(CountryRepository::class),
-            $container->get(TagAwareCacheInterface::class),
-            $logger,
-        ));
 
         $playerService = static::getContainer()->get(PlayerService::class);
         $playerId = $objects['player_proposal_partial']->getId();
@@ -148,6 +115,17 @@ class PlayerClaimApproveControllerTest extends WebTestCase
 
         static::assertResponseStatusCodeSame(200);
         static::assertSame('Мельник Ірина', $playerService->get($playerId)->fullName);
+
+        // The change is kept with the claim it came from, the moderator and the time.
+        $changes = static::getContainer()->get('doctrine')->getRepository(PlayerChange::class)
+            ->findBy(['player' => $playerId]);
+        static::assertCount(1, $changes);
+        static::assertSame('lastName', $changes[0]->getField()->value);
+        static::assertSame('Мельничук', $changes[0]->getOldValue());
+        static::assertSame('Мельник', $changes[0]->getNewValue());
+        static::assertSame($objects['player_claim_proposal_partial']->getId(), $changes[0]->getClaim()?->getId());
+        static::assertSame($objects['user_admin']->getId(), $changes[0]->getModerator()?->getId());
+        static::assertEqualsWithDelta(time(), $changes[0]->getCreatedAt()->getTimestamp(), 60);
     }
 
     public function testCreatingNewTownRefreshesCachedTownSuggestions(): void
@@ -739,6 +717,19 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             ->find($objects[$userKey]->getId())
             ?->getPlayer();
 
+        /**
+         * @return list<array{string, ?string, ?string}> [field, old value, new value] of the recorded changes
+         */
+        $changesOf = static fn(string $playerKey, array $objects): array => array_map(
+            static fn(PlayerChange $change): array => [
+                $change->getField()->value,
+                $change->getOldValue(),
+                $change->getNewValue(),
+            ],
+            static::getContainer()->get('doctrine')->getRepository(PlayerChange::class)
+                ->findBy(['player' => $objects[$playerKey]->getId()], ['id' => 'ASC']),
+        );
+
         yield 'claim for an existing player applies every proposed value' => [
             'fixtures' => $proposalFixtures,
             'loginAs' => 'user_admin',
@@ -867,11 +858,12 @@ class PlayerClaimApproveControllerTest extends WebTestCase
                 ],
             ),
             'expectedStatus' => 422,
-            'afterCallback' => static function (array $objects) use ($playerOf) {
+            'afterCallback' => static function (array $objects) use ($playerOf, $changesOf) {
                 $claim = static::getContainer()->get('doctrine')->getRepository(PlayerClaim::class)
                     ->find($objects['player_claim_proposal_all']->getId());
                 static::assertSame(PlayerClaimStatus::Pending, $claim->getStatus());
                 static::assertSame('Адамус', $playerOf('player_proposal_all', $objects)->getLastName());
+                static::assertSame([], $changesOf('player_proposal_all', $objects));
             },
         ];
 
@@ -1003,6 +995,62 @@ class PlayerClaimApproveControllerTest extends WebTestCase
             'expectedStatus' => 200,
             'afterCallback' => static function (array $objects) use ($playerOf) {
                 static::assertSame('Київ', $playerOf('player_proposal_merge_target', $objects)->getTown()?->getName());
+            },
+        ];
+
+        yield 'every changed value is recorded with the previous one' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve('player_claim_proposal_all', static fn(array $objects): array => []),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($changesOf) {
+                static::assertSame(
+                    [
+                        ['lastName', 'Адамус', 'Адамс'],
+                        ['patronymic', null, 'Адамівна'],
+                        ['town', 'Київ', 'Львів'],
+                    ],
+                    $changesOf('player_proposal_all', $objects),
+                );
+            },
+        ];
+
+        yield 'removed values are recorded as well' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve('player_claim_proposal_clear', static fn(array $objects): array => []),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($changesOf) {
+                static::assertSame(
+                    [
+                        ['patronymic', 'Побатькович', null],
+                        ['town', 'Київ', 'Львів'],
+                    ],
+                    $changesOf('player_proposal_clear', $objects),
+                );
+            },
+        ];
+
+        yield 'values the moderator did not accept are not recorded' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve(
+                'player_claim_proposal_partial',
+                static fn(array $objects): array => ['applyFields' => ['patronymic']],
+            ),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($changesOf) {
+                static::assertSame([['patronymic', null, 'Петрівна']], $changesOf('player_proposal_partial', $objects));
+            },
+        ];
+
+        yield 'a claim that changes nothing records nothing' => [
+            'fixtures' => $proposalFixtures,
+            'loginAs' => 'user_admin',
+            'action' => $approve('player_claim_proposal_legacy', static fn(array $objects): array => []),
+            'expectedStatus' => 200,
+            'afterCallback' => static function (array $objects) use ($changesOf) {
+                static::assertSame([], $changesOf('player_proposal_legacy', $objects));
             },
         ];
 
