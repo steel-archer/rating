@@ -3,6 +3,8 @@
 #   ./bin/preview.sh            dump pages + open them in Chrome (all widths)
 #   ./bin/preview.sh dump       only render HTML into var/preview
 #   ./bin/preview.sh shots ...  only the browser part; extra args go to preview.mjs
+#   ./bin/preview.sh serve ...  serve the dumped pages on the LAN for a real phone
+#                               (add --dump to re-render first); extra args go to serve.mjs
 set -eo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,9 +23,18 @@ shots() {
     node tools/preview/preview.mjs "$@"
 }
 
+serve() {
+    if [ "$1" = "--dump" ]; then
+        shift
+        dump
+    fi
+    node tools/preview/serve.mjs "$@"
+}
+
 case "$step" in
     dump) dump ;;
     shots) shots "$@" ;;
+    serve) serve "$@" ;;
     all) dump && shots "$@" ;;
-    *) echo "Usage: $0 [dump|shots|all] [preview.mjs options]" >&2; exit 1 ;;
+    *) echo "Usage: $0 [dump|shots|serve|all] [preview.mjs options]" >&2; exit 1 ;;
 esac

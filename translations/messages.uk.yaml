@@ -251,6 +251,7 @@ name:
 
 nav:
   home: 'Головна'
+  menu: 'Меню'
   moderation: 'Модерація'
   pending_actions: 'Нерозглянутих дій: %count%'
   players: 'Гравці'

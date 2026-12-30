@@ -210,6 +210,7 @@ export default {
     "moderator.status_rejected": "Відхилено",
     "name.invalid_characters": "Дозволені лише українські літери, пробіл, апостроф та дефіс",
     "nav.home": "Головна",
+    "nav.menu": "Меню",
     "nav.moderation": "Модерація",
     "nav.pending_actions": "Нерозглянутих дій: %count%",
     "nav.players": "Гравці",

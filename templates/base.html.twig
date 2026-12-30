@@ -26,86 +26,91 @@
     <header>
         <div class="header-inner">
             <a href="{{ path('home') }}" class="logo">Rating</a>
-            <nav>
-                <a href="{{ path('tournament_index') }}">{{ 'nav.tournaments'|trans }}</a>
-                <a href="{{ path('team_index') }}">{{ 'nav.teams'|trans }}</a>
-                {% if is_granted('ROLE_PLAYER') %}
-                    <a href="{{ path('player_index') }}">{{ 'nav.players'|trans }}</a>
-                {% endif %}
-                <a href="{{ path('venue_index') }}">{{ 'nav.venues'|trans }}</a>
-            </nav>
-            <div class="auth">
-                {% if app.user %}
-                    {% if is_granted('ROLE_MODERATOR') %}
-                        {% set moderation = moderation_counts() %}
-                        <div class="dropdown">
-                            <span class="dropdown-toggle">
-                                {{ 'nav.moderation'|trans }}
-                                {{ _self.menu_badge('moderation.total', moderation.total) }}
-                            </span>
-                            <div class="dropdown-menu">
-                                <div class="dropdown-menu-inner">
-                                    <a href="{{ path('moderator_player_claims') }}">
-                                        <span>{{ 'moderator.player_claims'|trans }}</span>
-                                        {{ _self.menu_badge('moderation.playerClaims', moderation.playerClaims) }}
-                                    </a>
-                                    <a href="{{ path('moderator_tournaments') }}">
-                                        <span>{{ 'moderator.tournaments'|trans }}</span>
-                                        {{ _self.menu_badge('moderation.tournaments', moderation.tournaments) }}
-                                    </a>
-                                    <a href="{{ path('moderator_captain_claims') }}">
-                                        <span>{{ 'moderator.captain_claims'|trans }}</span>
-                                        {{ _self.menu_badge('moderation.captainClaims', moderation.captainClaims) }}
-                                    </a>
-                                    <a href="{{ path('moderator_venues') }}">
-                                        <span>{{ 'moderator.venues'|trans }}</span>
-                                        {{ _self.menu_badge('moderation.venues', moderation.venues) }}
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
+            <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="site-menu" aria-label="{{ 'nav.menu'|trans }}">
+                <span class="nav-toggle-bar"></span>
+            </button>
+            <div class="header-menu" id="site-menu">
+                <nav>
+                    <a href="{{ path('tournament_index') }}">{{ 'nav.tournaments'|trans }}</a>
+                    <a href="{{ path('team_index') }}">{{ 'nav.teams'|trans }}</a>
+                    {% if is_granted('ROLE_PLAYER') %}
+                        <a href="{{ path('player_index') }}">{{ 'nav.players'|trans }}</a>
                     {% endif %}
-                    {% if app.user.player %}
-                        {% set myCounts = my_action_counts(app.user.player) %}
-                        <div class="dropdown">
-                            <span class="dropdown-toggle">
-                                {{ app.user.player.firstName }} {{ app.user.player.lastName }}
-                                {{ _self.menu_badge('my.total', myCounts.total) }}
-                            </span>
-                            <div class="dropdown-menu">
-                                <div class="dropdown-menu-inner">
-                                    <a href="{{ path('player_show', {id: app.user.player.id}) }}">{{ 'nav.profile'|trans }}</a>
-                                    {% if is_in_base_squad(app.user.player) %}
-                                        <a href="{{ path('my_team_management') }}">{{ 'team_management.title'|trans }}</a>
-                                    {% endif %}
-                                    <a href="{{ path('my_tournaments') }}">{{ 'tournament.my.title'|trans }}</a>
-                                    <a href="{{ path('my_tournament_claims') }}">
-                                        <span>{{ 'session_claim.tournament_claims_title'|trans }}</span>
-                                        {{ _self.menu_badge('my.organizerClaims', myCounts.organizerClaims) }}
-                                    </a>
-                                    <a href="{{ path('my_session_claims') }}">{{ 'session_claim.my_title'|trans }}</a>
-                                    <a href="{{ path('my_hosted_sessions') }}">{{ 'hosted_session.my_title'|trans }}</a>
-                                    <a href="{{ path('my_disputes') }}">
-                                        <span>{{ 'dispute.jury_title'|trans }}</span>
-                                        {{ _self.menu_badge('my.disputes', myCounts.disputes) }}
-                                    </a>
-                                    <a href="{{ path('my_appeals') }}">
-                                        <span>{{ 'appeal.jury_title'|trans }}</span>
-                                        {{ _self.menu_badge('my.appeals', myCounts.appeals) }}
-                                    </a>
-                                    <a href="{{ path('my_venues') }}">{{ 'venue.my.title'|trans }}</a>
+                    <a href="{{ path('venue_index') }}">{{ 'nav.venues'|trans }}</a>
+                </nav>
+                <div class="auth">
+                    {% if app.user %}
+                        {% if is_granted('ROLE_MODERATOR') %}
+                            {% set moderation = moderation_counts() %}
+                            <div class="dropdown">
+                                <button type="button" class="dropdown-toggle" aria-expanded="false">
+                                    {{ 'nav.moderation'|trans }}
+                                    {{ _self.menu_badge('moderation.total', moderation.total) }}
+                                </button>
+                                <div class="dropdown-menu">
+                                    <div class="dropdown-menu-inner">
+                                        <a href="{{ path('moderator_player_claims') }}">
+                                            <span>{{ 'moderator.player_claims'|trans }}</span>
+                                            {{ _self.menu_badge('moderation.playerClaims', moderation.playerClaims) }}
+                                        </a>
+                                        <a href="{{ path('moderator_tournaments') }}">
+                                            <span>{{ 'moderator.tournaments'|trans }}</span>
+                                            {{ _self.menu_badge('moderation.tournaments', moderation.tournaments) }}
+                                        </a>
+                                        <a href="{{ path('moderator_captain_claims') }}">
+                                            <span>{{ 'moderator.captain_claims'|trans }}</span>
+                                            {{ _self.menu_badge('moderation.captainClaims', moderation.captainClaims) }}
+                                        </a>
+                                        <a href="{{ path('moderator_venues') }}">
+                                            <span>{{ 'moderator.venues'|trans }}</span>
+                                            {{ _self.menu_badge('moderation.venues', moderation.venues) }}
+                                        </a>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        {% endif %}
+                        {% if app.user.player %}
+                            {% set myCounts = my_action_counts(app.user.player) %}
+                            <div class="dropdown">
+                                <button type="button" class="dropdown-toggle" aria-expanded="false">
+                                    {{ app.user.player.firstName }} {{ app.user.player.lastName }}
+                                    {{ _self.menu_badge('my.total', myCounts.total) }}
+                                </button>
+                                <div class="dropdown-menu">
+                                    <div class="dropdown-menu-inner">
+                                        <a href="{{ path('player_show', {id: app.user.player.id}) }}">{{ 'nav.profile'|trans }}</a>
+                                        {% if is_in_base_squad(app.user.player) %}
+                                            <a href="{{ path('my_team_management') }}">{{ 'team_management.title'|trans }}</a>
+                                        {% endif %}
+                                        <a href="{{ path('my_tournaments') }}">{{ 'tournament.my.title'|trans }}</a>
+                                        <a href="{{ path('my_tournament_claims') }}">
+                                            <span>{{ 'session_claim.tournament_claims_title'|trans }}</span>
+                                            {{ _self.menu_badge('my.organizerClaims', myCounts.organizerClaims) }}
+                                        </a>
+                                        <a href="{{ path('my_session_claims') }}">{{ 'session_claim.my_title'|trans }}</a>
+                                        <a href="{{ path('my_hosted_sessions') }}">{{ 'hosted_session.my_title'|trans }}</a>
+                                        <a href="{{ path('my_disputes') }}">
+                                            <span>{{ 'dispute.jury_title'|trans }}</span>
+                                            {{ _self.menu_badge('my.disputes', myCounts.disputes) }}
+                                        </a>
+                                        <a href="{{ path('my_appeals') }}">
+                                            <span>{{ 'appeal.jury_title'|trans }}</span>
+                                            {{ _self.menu_badge('my.appeals', myCounts.appeals) }}
+                                        </a>
+                                        <a href="{{ path('my_venues') }}">{{ 'venue.my.title'|trans }}</a>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <span><a href="mailto:{{ app.user.email }}">{{ app.user.email }}</a></span>
+                        {% endif %}
+                        <form action="{{ logout_path() }}" method="post" class="logout-form">
+                            <button type="submit" class="logout-button">{{ 'auth.logout'|trans }}</button>
+                        </form>
                     {% else %}
-                        <span><a href="mailto:{{ app.user.email }}">{{ app.user.email }}</a></span>
+                        <a href="{{ path('auth_google_start') }}">{{ 'auth.login'|trans }}</a>
                     {% endif %}
-                    <form action="{{ logout_path() }}" method="post" class="logout-form">
-                        <button type="submit" class="logout-button">{{ 'auth.logout'|trans }}</button>
-                    </form>
-                {% else %}
-                    <a href="{{ path('auth_google_start') }}">{{ 'auth.login'|trans }}</a>
-                {% endif %}
+                </div>
             </div>
         </div>
     </header>

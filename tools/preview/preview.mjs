@@ -8,7 +8,10 @@
  * stack and no temporary files are put into public/.
  *
  * Usage: node preview.mjs [--base URL] [--widths 360,390,768,1280]
- *                         [--only substring] [--strict]
+ *                         [--only substring] [--strict] [--menu]
+ *
+ * --menu additionally taps the burger button and the first dropdown of the
+ * header and saves a viewport screenshot of that state (<page>__menu.png).
  */
 import { chromium } from 'playwright-core';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -28,6 +31,7 @@ const base = option('base', 'http://localhost:8080').replace(/\/$/, '');
 const widths = option('widths', '360,390,768,1280').split(',').map(Number);
 const only = option('only', '');
 const strict = args.includes('--strict');
+const menu = args.includes('--menu');
 
 const manifest = JSON.parse(await readFile(resolve(previewDir, 'manifest.json'), 'utf8'))
     .filter((page) => page.status === 200)
@@ -95,6 +99,22 @@ const checkAssets = async () => {
     }
 };
 
+/** Opens the burger (when visible) and the first dropdown, then takes a viewport shot. */
+const shootMenu = async (tab, path, touch) => {
+    const press = (locator) => (touch ? locator.tap() : locator.click());
+    const burger = tab.locator('[data-nav-toggle]');
+    if (await burger.isVisible()) {
+        await press(burger);
+    }
+    const dropdown = tab.locator('.dropdown-toggle').first();
+    if (await dropdown.count() > 0 && await dropdown.isVisible()) {
+        await press(dropdown);
+    }
+    // Let the open/close animations finish before the shot.
+    await tab.waitForTimeout(400);
+    await tab.screenshot({ path });
+};
+
 await checkAssets();
 await rm(shotsDir, { recursive: true, force: true });
 
@@ -135,6 +155,9 @@ for (const width of widths) {
             const shot = `${role}__${page.name}.png`;
             await tab.screenshot({ path: resolve(shotsDir, String(width), shot), fullPage: true });
             report.push({ width, role, name: page.name, shot: `${width}/${shot}`, ...checks });
+            if (menu) {
+                await shootMenu(tab, resolve(shotsDir, String(width), `${role}__${page.name}__menu.png`), mobile);
+            }
             await tab.close();
         }
         await context.close();
