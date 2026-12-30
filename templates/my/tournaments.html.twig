@@ -17,7 +17,7 @@
         <p class="empty-state">{{ 'tournament.my.empty'|trans }}</p>
     {% else %}
         <div class="table-scroll">
-            <table class="my-tournaments-table">
+            <table class="my-tournaments-table table-stack">
                 <thead>
                     <tr>
                         <th>{{ 'common.name'|trans }}</th>
@@ -36,10 +36,10 @@
                     {% for tournament in tournaments %}
                         {% set claim = claims[tournament.id] is defined ? claims[tournament.id] : null %}
                         <tr>
-                            <td><a href="{{ path('my_tournament_edit', {id: tournament.id}) }}">{{ tournament.name }}</a></td>
-                            <td>{{ include('_format_badge.html.twig', {format: tournament.format}, with_context: false) }}</td>
-                            <td>{{ include('_online_mode_badge.html.twig', {onlineMode: tournament.onlineMode}, with_context: false) }}</td>
-                            <td class="meta">
+                            <td class="stack-head"><a href="{{ path('my_tournament_edit', {id: tournament.id}) }}">{{ tournament.name }}</a></td>
+                            <td class="stack-head">{{ include('_format_badge.html.twig', {format: tournament.format}, with_context: false) }}</td>
+                            <td class="stack-head">{{ include('_online_mode_badge.html.twig', {onlineMode: tournament.onlineMode}, with_context: false) }}</td>
+                            <td class="meta" data-label="{{ 'common.dates'|trans }}">
                                 {% if tournament.startedAt %}
                                     {{ tournament.startedAt|date('d.m.Y') }}{% if tournament.endedAt %} — {{ tournament.endedAt|date('d.m.Y') }}{% endif %}
                                 {% else %}
@@ -52,7 +52,7 @@
                                     <span class="badge badge-moderation-{{ claim.status }}">{{ ('tournament.moderation_status.' ~ claim.status)|trans }}</span>
                                 {% endif %}
                             </td>
-                            <td class="meta">
+                            <td class="meta" data-label="{{ 'tournament.my.last_moderation'|trans }}">
                                 {% if claim and claim.resolvedAt %}
                                     {{ claim.resolvedAt|date('d.m.Y H:i') }}
                                 {% elseif claim %}
