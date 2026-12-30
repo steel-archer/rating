@@ -19,34 +19,36 @@
     </div>
 
     <div class="card card-wide">
-        <table aria-label="{{ 'nav.teams'|trans }}">
-            <thead>
-                <tr>
-                    <th>
-                        <a href="{{ path('team_list', filters|merge({sort: 'name', dir: sort == 'name' ? toggleDir : 'asc', page: 1})) }}" class="sort-header{{ sort == 'name' ? ' sort-active' : '' }}">
-                            {{ 'common.name'|trans }} {{ sort == 'name' ? (dir == 'asc' ? '▲' : '▼') : '' }}
-                        </a>
-                    </th>
-                    <th>
-                        <a href="{{ path('team_list', filters|merge({sort: 'town', dir: sort == 'town' ? toggleDir : 'asc', page: 1})) }}" class="sort-header{{ sort == 'town' ? ' sort-active' : '' }}">
-                            {{ 'common.town'|trans }} {{ sort == 'town' ? (dir == 'asc' ? '▲' : '▼') : '' }}
-                        </a>
-                    </th>
-                    <th>{{ 'common.country'|trans }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for t in teams %}
-                    <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
-                        <td><a href="{{ path('team_show', {id: t.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ t.name }}</a></td>
-                        <td>{{ t.townName }}</td>
-                        <td>{{ t.countryName }}</td>
+        <div class="table-scroll">
+            <table aria-label="{{ 'nav.teams'|trans }}">
+                <thead>
+                    <tr>
+                        <th>
+                            <a href="{{ path('team_list', filters|merge({sort: 'name', dir: sort == 'name' ? toggleDir : 'asc', page: 1})) }}" class="sort-header{{ sort == 'name' ? ' sort-active' : '' }}">
+                                {{ 'common.name'|trans }} {{ sort == 'name' ? (dir == 'asc' ? '▲' : '▼') : '' }}
+                            </a>
+                        </th>
+                        <th>
+                            <a href="{{ path('team_list', filters|merge({sort: 'town', dir: sort == 'town' ? toggleDir : 'asc', page: 1})) }}" class="sort-header{{ sort == 'town' ? ' sort-active' : '' }}">
+                                {{ 'common.town'|trans }} {{ sort == 'town' ? (dir == 'asc' ? '▲' : '▼') : '' }}
+                            </a>
+                        </th>
+                        <th>{{ 'common.country'|trans }}</th>
                     </tr>
-                {% else %}
-                    <tr><td colspan="3">{{ 'common.not_found'|trans }}</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for t in teams %}
+                        <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
+                            <td><a href="{{ path('team_show', {id: t.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ t.name }}</a></td>
+                            <td>{{ t.townName }}</td>
+                            <td>{{ t.countryName }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="3">{{ 'common.not_found'|trans }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
         {{ include('_pagination.html.twig', {paginationRoute: 'team_list', paginationParams: filters}) }}
     </div>

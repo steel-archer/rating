@@ -139,6 +139,13 @@ th [data-tooltip]:hover::after {
     max-width: 100%;
 }
 
+@media (width <= 640px) {
+    th,
+    td {
+        padding: 8px 6px;
+    }
+}
+
 .results-breakdown {
     white-space: nowrap;
 }

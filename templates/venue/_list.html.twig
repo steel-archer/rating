@@ -27,26 +27,28 @@
     </div>
 
     <div class="card card-wide">
-        <table aria-label="{{ 'nav.venues'|trans }}">
-            <thead>
-                <tr>
-                    <th>{{ 'common.name'|trans }}</th>
-                    <th>{{ 'common.town'|trans }}</th>
-                    <th>{{ 'common.country'|trans }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for v in venues %}
-                    <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
-                        <td><a href="{{ path('venue_show', {id: v.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ v.name }}</a></td>
-                        <td>{{ v.townName }}</td>
-                        <td>{{ v.countryName }}</td>
+        <div class="table-scroll">
+            <table aria-label="{{ 'nav.venues'|trans }}">
+                <thead>
+                    <tr>
+                        <th>{{ 'common.name'|trans }}</th>
+                        <th>{{ 'common.town'|trans }}</th>
+                        <th>{{ 'common.country'|trans }}</th>
                     </tr>
-                {% else %}
-                    <tr><td colspan="3">{{ 'common.not_found'|trans }}</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for v in venues %}
+                        <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
+                            <td><a href="{{ path('venue_show', {id: v.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ v.name }}</a></td>
+                            <td>{{ v.townName }}</td>
+                            <td>{{ v.countryName }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="3">{{ 'common.not_found'|trans }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
         {{ include('_pagination.html.twig', {paginationRoute: 'venue_list', paginationParams: filters}) }}
     </div>

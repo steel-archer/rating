@@ -50,6 +50,10 @@ fileMatchPattern: 'assets/**|templates/**|*.css|*.twig|eslint.config.js|.styleli
 ## Stimulus / Turbo
 
 - `controllers.json` — UX-пакети (turbo-core увімкнено). Stimulus-контролери (за потреби) — у `assets/controllers/`, реєструються автоматично через `stimulus_bootstrap.js`. Наявний код переважно на vanilla-модулях; Stimulus додавай лише коли потрібна перевикористовувана поведінка з прив'язкою до розмітки.
+## Таблиці на вузьких екранах
+- Кожну `<table>` обгортати в `<div class="table-scroll">` (`table.css`): на телефоні широка таблиця гортається всередині картки, а не розтягує сторінку. Виняток — таблиці з власною мобільною розкладкою (`.claim-diff` у `moderation.css` перетворюється на картки при `width <= 640px`).
+- При `width <= 640px` комірки `th`/`td` мають менші відступи (`8px 6px`).
+
 ## Шапка й меню
 - Розмітка шапки — у `base.html.twig`: бургер `[data-nav-toggle]` + обгортка `.header-menu` (на десктопі `display: contents`, тож розкладка не змінюється). Випадні меню — `.dropdown` із `<button class="dropdown-toggle">` (не `span`: потрібна клавіатура й `aria-expanded`).
 - Бургер вмикається при `width <= 1024px` (брейкпоінт лише для шапки: з модераторським меню й іменем гравця десктопна шапка потребує ~970px). Стилі — `header.css`.

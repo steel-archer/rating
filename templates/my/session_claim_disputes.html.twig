@@ -45,40 +45,42 @@
         <div class="card">
             <h2>{{ 'dispute.list_title'|trans }}</h2>
             <form id="dispute-submit-form" data-url="{{ path('my_session_claim_dispute_submit', {id: session.id}) }}">
-                <table aria-label="{{ 'dispute.list_title'|trans }}">
-                    <thead>
-                        <tr>
-                            <th><input type="checkbox" id="dispute-select-all"></th>
-                            <th>{{ 'common.team'|trans }}</th>
-                            <th>{{ 'dispute.question_number'|trans }}</th>
-                            <th>{{ 'dispute.answer_text'|trans }}</th>
-                            <th>{{ 'tournament.my.status'|trans }}</th>
-                            <th>{{ 'dispute.comment'|trans }}</th>
-                            <th>{{ 'tournament.my.actions'|trans }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for dispute in disputes %}
+                <div class="table-scroll">
+                    <table aria-label="{{ 'dispute.list_title'|trans }}">
+                        <thead>
                             <tr>
-                                <td>
-                                    {% if dispute.status == 'created' %}
-                                        <input type="checkbox" name="ids[]" value="{{ dispute.id }}" class="dispute-checkbox">
-                                    {% endif %}
-                                </td>
-                                <td>{{ dispute.teamName }}</td>
-                                <td>{{ dispute.questionNumber }}</td>
-                                <td>{{ dispute.text }}</td>
-                                <td><span class="badge badge-dispute-{{ dispute.status }}">{{ ('dispute.status.' ~ dispute.status)|trans }}</span></td>
-                                <td>{{ dispute.comment ?? '—' }}</td>
-                                <td>
-                                    {% if dispute.status == 'created' %}
-                                        <button type="button" class="btn btn-small btn-reject" data-dispute-delete="{{ path('my_session_claim_dispute_delete', {id: dispute.id}) }}">{{ 'dispute.delete'|trans }}</button>
-                                    {% endif %}
-                                </td>
+                                <th><input type="checkbox" id="dispute-select-all"></th>
+                                <th>{{ 'common.team'|trans }}</th>
+                                <th>{{ 'dispute.question_number'|trans }}</th>
+                                <th>{{ 'dispute.answer_text'|trans }}</th>
+                                <th>{{ 'tournament.my.status'|trans }}</th>
+                                <th>{{ 'dispute.comment'|trans }}</th>
+                                <th>{{ 'tournament.my.actions'|trans }}</th>
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for dispute in disputes %}
+                                <tr>
+                                    <td>
+                                        {% if dispute.status == 'created' %}
+                                            <input type="checkbox" name="ids[]" value="{{ dispute.id }}" class="dispute-checkbox">
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ dispute.teamName }}</td>
+                                    <td>{{ dispute.questionNumber }}</td>
+                                    <td>{{ dispute.text }}</td>
+                                    <td><span class="badge badge-dispute-{{ dispute.status }}">{{ ('dispute.status.' ~ dispute.status)|trans }}</span></td>
+                                    <td>{{ dispute.comment ?? '—' }}</td>
+                                    <td>
+                                        {% if dispute.status == 'created' %}
+                                            <button type="button" class="btn btn-small btn-reject" data-dispute-delete="{{ path('my_session_claim_dispute_delete', {id: dispute.id}) }}">{{ 'dispute.delete'|trans }}</button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
                 <button type="submit" class="btn btn-success">{{ 'dispute.submit_selected'|trans }}</button>
                 <div id="dispute-submit-error" class="form-error" hidden></div>
             </form>

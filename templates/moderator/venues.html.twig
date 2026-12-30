@@ -17,56 +17,58 @@
         <p class="empty-state">{{ 'moderator.no_venue_claims'|trans }}</p>
     {% else %}
         <div class="card card-wide">
-            <table aria-label="{{ 'moderator.venues'|trans }}">
-                <thead>
-                    <tr>
-                        <th>{{ 'common.name'|trans }}</th>
-                        <th>{{ 'common.town'|trans }}</th>
-                        <th>{{ 'venue.info'|trans }}</th>
-                        <th>{{ 'venue.representative'|trans }}</th>
-                        <th>{{ 'common.date'|trans }}</th>
-                        <th>{{ 'tournament.my.actions'|trans }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for venue in venues %}
-                        <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}" data-venue-id="{{ venue.id }}">
-                            <td>{{ venue.name }}</td>
-                            <td>{{ venue.townName }}</td>
-                            <td>
-                                {% if venue.url %}
-                                    {% set safeUrl = venue.url|safe_url %}
-                                    <div>
-                                        {% if safeUrl %}
-                                            <a href="{{ safeUrl }}" target="_blank" rel="noopener noreferrer nofollow">{{ venue.url }}</a>
-                                        {% else %}
-                                            {{ venue.url }}
-                                        {% endif %}
-                                    </div>
-                                {% endif %}
-                                {% if venue.description %}
-                                    <div class="venue-description">{{ venue.description|linkify }}</div>
-                                {% endif %}
-                                {% if not venue.url and not venue.description %}
-                                    —
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if venue.createdByPlayerId %}
-                                    {{ include('_player_link.html.twig', {playerId: venue.createdByPlayerId, playerName: venue.createdByPlayerName, hasUser: true}, with_context: false) }}
-                                {% else %}
-                                    —
-                                {% endif %}
-                            </td>
-                            <td>{{ venue.createdAt|date('d.m.Y H:i') }}</td>
-                            <td>
-                                <button type="button" class="btn btn-approve" data-venue-approve="{{ venue.id }}">{{ 'moderator.approve'|trans }}</button>
-                                <button type="button" class="btn btn-reject" data-venue-reject="{{ venue.id }}">{{ 'moderator.reject'|trans }}</button>
-                            </td>
+            <div class="table-scroll">
+                <table aria-label="{{ 'moderator.venues'|trans }}">
+                    <thead>
+                        <tr>
+                            <th>{{ 'common.name'|trans }}</th>
+                            <th>{{ 'common.town'|trans }}</th>
+                            <th>{{ 'venue.info'|trans }}</th>
+                            <th>{{ 'venue.representative'|trans }}</th>
+                            <th>{{ 'common.date'|trans }}</th>
+                            <th>{{ 'tournament.my.actions'|trans }}</th>
                         </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {% for venue in venues %}
+                            <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}" data-venue-id="{{ venue.id }}">
+                                <td>{{ venue.name }}</td>
+                                <td>{{ venue.townName }}</td>
+                                <td>
+                                    {% if venue.url %}
+                                        {% set safeUrl = venue.url|safe_url %}
+                                        <div>
+                                            {% if safeUrl %}
+                                                <a href="{{ safeUrl }}" target="_blank" rel="noopener noreferrer nofollow">{{ venue.url }}</a>
+                                            {% else %}
+                                                {{ venue.url }}
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
+                                    {% if venue.description %}
+                                        <div class="venue-description">{{ venue.description|linkify }}</div>
+                                    {% endif %}
+                                    {% if not venue.url and not venue.description %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if venue.createdByPlayerId %}
+                                        {{ include('_player_link.html.twig', {playerId: venue.createdByPlayerId, playerName: venue.createdByPlayerName, hasUser: true}, with_context: false) }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>{{ venue.createdAt|date('d.m.Y H:i') }}</td>
+                                <td>
+                                    <button type="button" class="btn btn-approve" data-venue-approve="{{ venue.id }}">{{ 'moderator.approve'|trans }}</button>
+                                    <button type="button" class="btn btn-reject" data-venue-reject="{{ venue.id }}">{{ 'moderator.reject'|trans }}</button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     {% endif %}
 {% endblock %}

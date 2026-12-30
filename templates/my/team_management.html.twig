@@ -61,40 +61,42 @@
             {% endif %}
 
             {% if team.players is not empty %}
-                <table>
-                    <thead>
-                        <tr>
-                            <th>{{ 'player.full_name'|trans }}</th>
-                            <th>{{ 'squad.captain'|trans }}</th>
-                            {% if team.isCaptain %}
-                                <th></th>
-                            {% endif %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for player in team.players %}
-                            <tr data-player-id="{{ player.playerId }}">
-                                <td>
-                                    {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser}, with_context: false) }}
-                                </td>
-                                <td>
-                                    {% if player.isCaptain %}
-                                        <span class="badge badge-published">{{ 'squad.captain'|trans }}</span>
-                                    {% elseif team.isCaptain %}
-                                        <button type="button" class="btn btn-small btn-suggestion" data-set-captain="{{ player.playerId }}">{{ 'team_management.make_captain'|trans }}</button>
-                                    {% endif %}
-                                </td>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>{{ 'player.full_name'|trans }}</th>
+                                <th>{{ 'squad.captain'|trans }}</th>
                                 {% if team.isCaptain %}
-                                    <td>
-                                        {% if not player.isCaptain %}
-                                            <button type="button" class="btn-remove" data-remove-player="{{ player.playerId }}" title="{{ 'team_management.remove_player'|trans }}">×</button>
-                                        {% endif %}
-                                    </td>
+                                    <th></th>
                                 {% endif %}
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for player in team.players %}
+                                <tr data-player-id="{{ player.playerId }}">
+                                    <td>
+                                        {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser}, with_context: false) }}
+                                    </td>
+                                    <td>
+                                        {% if player.isCaptain %}
+                                            <span class="badge badge-published">{{ 'squad.captain'|trans }}</span>
+                                        {% elseif team.isCaptain %}
+                                            <button type="button" class="btn btn-small btn-suggestion" data-set-captain="{{ player.playerId }}">{{ 'team_management.make_captain'|trans }}</button>
+                                        {% endif %}
+                                    </td>
+                                    {% if team.isCaptain %}
+                                        <td>
+                                            {% if not player.isCaptain %}
+                                                <button type="button" class="btn-remove" data-remove-player="{{ player.playerId }}" title="{{ 'team_management.remove_player'|trans }}">×</button>
+                                            {% endif %}
+                                        </td>
+                                    {% endif %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             {% else %}
                 <p class="empty-state">{{ 'team_management.no_players'|trans }}</p>
             {% endif %}
@@ -123,26 +125,28 @@
             <div class="card">
                 <h2>{{ 'team_management.season_players'|trans }}</h2>
                 <p class="meta mb-12">{{ 'team_management.season_players_hint'|trans }}</p>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>{{ 'player.full_name'|trans }}</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for player in team.seasonPlayers %}
+                <div class="table-scroll">
+                    <table>
+                        <thead>
                             <tr>
-                                <td>
-                                    {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser}, with_context: false) }}
-                                </td>
-                                <td>
-                                    <button type="button" class="btn btn-small btn-suggestion" data-add-player-quick="{{ player.playerId }}">{{ 'team_management.add_to_squad'|trans }}</button>
-                                </td>
+                                <th>{{ 'player.full_name'|trans }}</th>
+                                <th></th>
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for player in team.seasonPlayers %}
+                                <tr>
+                                    <td>
+                                        {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser}, with_context: false) }}
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-small btn-suggestion" data-add-player-quick="{{ player.playerId }}">{{ 'team_management.add_to_squad'|trans }}</button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         {% endif %}
 
@@ -150,26 +154,28 @@
             <div class="card">
                 <h2>{{ 'team_management.previous_season_players'|trans }}</h2>
                 <p class="meta mb-12">{{ 'team_management.previous_season_players_hint'|trans }}</p>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>{{ 'player.full_name'|trans }}</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for player in team.previousSeasonPlayers %}
+                <div class="table-scroll">
+                    <table>
+                        <thead>
                             <tr>
-                                <td>
-                                    {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser}, with_context: false) }}
-                                </td>
-                                <td>
-                                    <button type="button" class="btn btn-small btn-suggestion" data-add-player-quick="{{ player.playerId }}">{{ 'team_management.add_to_squad'|trans }}</button>
-                                </td>
+                                <th>{{ 'player.full_name'|trans }}</th>
+                                <th></th>
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for player in team.previousSeasonPlayers %}
+                                <tr>
+                                    <td>
+                                        {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser}, with_context: false) }}
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-small btn-suggestion" data-add-player-quick="{{ player.playerId }}">{{ 'team_management.add_to_squad'|trans }}</button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         {% endif %}
 
