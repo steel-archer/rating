@@ -97,53 +97,55 @@
         {% else %}
             <div class="card card-wide">
                 <h2>{{ 'tournament.results'|trans }}</h2>
-                <table aria-label="{{ 'tournament.results'|trans }}">
-                    <thead>
-                        <tr>
-                            <th><span data-tooltip="{{ 'common.place_tournament'|trans }}">#Σ</span></th>
-                            <th><span data-tooltip="{{ 'common.place_session'|trans }}">#</span></th>
-                            <th></th>
-                            <th>{{ 'common.team'|trans }}</th>
-                            <th>{{ 'common.town'|trans }}</th>
-                            <th>{{ 'common.result'|trans }}</th>
-                            {% if showSquads %}
-                            <th>
-                                {{ 'common.squad'|trans }}
-                                <button type="button" class="btn-toggle-text" data-toggle-all-squads>{{ 'squad.show_all'|trans }}</button>
-                            </th>
-                            {% endif %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for team in teams %}
-                            <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}{{ showSquads and team.baseSquadCount < 3 ? ' squad-weak' : '' }}">
-                                <td>{{ team.place ? (team.place == team.place|round(0) ? team.place|number_format(0) : team.place) : '—' }}</td>
-                                <td>{{ team.sessionPlace ? (team.sessionPlace == team.sessionPlace|round(0) ? team.sessionPlace|number_format(0) : team.sessionPlace) : '—' }}</td>
-                                <td class="one-time-name-hint">{% if team.oneTimeName %}<span data-tooltip="{{ 'team.base_name'|trans({'%name%': team.teamName ~ ' (' ~ team.teamTownName ~ ')'}) }}">^</span>{% endif %}</td>
-                                <td>{{ include('_team_name.html.twig', {teamId: team.teamId, teamName: team.teamName, oneTimeName: team.oneTimeName, turboFrame: true}, with_context: false) }}</td>
-                                <td>{{ team.teamLocation }}</td>
-                                <td>{{ team.score is not null ? team.score : '—' }}</td>
+                <div class="table-scroll">
+                    <table class="table-stack" aria-label="{{ 'tournament.results'|trans }}">
+                        <thead>
+                            <tr>
+                                <th><span data-tooltip="{{ 'common.place_tournament'|trans }}">#Σ</span></th>
+                                <th><span data-tooltip="{{ 'common.place_session'|trans }}">#</span></th>
+                                <th></th>
+                                <th>{{ 'common.team'|trans }}</th>
+                                <th>{{ 'common.town'|trans }}</th>
+                                <th>{{ 'common.result'|trans }}</th>
                                 {% if showSquads %}
-                                <td>
-                                    {% if team.players is empty %}
-                                        <span class="squad-unknown" title="{{ 'squad.unknown_hint'|trans }}">{{ 'squad.unknown'|trans }}</span>
-                                    {% else %}
-                                        <button type="button" class="btn-toggle-text" data-toggle-squad>{{ 'squad.show'|trans }}</button>
-                                        <div class="squad-list" hidden>
-                                            {% for player in team.players %}
-                                                <div class="{{ player.isBaseSquad ? 'player-base' : 'player-guest' }}">
-                                                    {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser, turboFrame: true}, with_context: false) }}
-                                                    {%- if player.isCaptain %} (к){% endif -%}
-                                                </div>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-                                </td>
+                                <th>
+                                    {{ 'common.squad'|trans }}
+                                    <button type="button" class="btn-toggle-text" data-toggle-all-squads>{{ 'squad.show_all'|trans }}</button>
+                                </th>
                                 {% endif %}
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for team in teams %}
+                                <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}{{ showSquads and team.baseSquadCount < 3 ? ' squad-weak' : '' }}">
+                                    <td data-label="{{ 'common.place_tournament'|trans }}">{{ team.place ? (team.place == team.place|round(0) ? team.place|number_format(0) : team.place) : '—' }}</td>
+                                    <td data-label="{{ 'common.place_session'|trans }}">{{ team.sessionPlace ? (team.sessionPlace == team.sessionPlace|round(0) ? team.sessionPlace|number_format(0) : team.sessionPlace) : '—' }}</td>
+                                    <td class="one-time-name-hint stack-head">{% if team.oneTimeName %}<span data-tooltip="{{ 'team.base_name'|trans({'%name%': team.teamName ~ ' (' ~ team.teamTownName ~ ')'}) }}">^</span>{% endif %}</td>
+                                    <td class="stack-head">{{ include('_team_name.html.twig', {teamId: team.teamId, teamName: team.teamName, oneTimeName: team.oneTimeName, turboFrame: true}, with_context: false) }}</td>
+                                    <td data-label="{{ 'common.town'|trans }}">{{ team.teamLocation }}</td>
+                                    <td data-label="{{ 'common.result'|trans }}">{{ team.score is not null ? team.score : '—' }}</td>
+                                    {% if showSquads %}
+                                    <td class="stack-full" data-label="{{ 'common.squad'|trans }}">
+                                        {% if team.players is empty %}
+                                            <span class="squad-unknown" title="{{ 'squad.unknown_hint'|trans }}">{{ 'squad.unknown'|trans }}</span>
+                                        {% else %}
+                                            <button type="button" class="btn-toggle-text" data-toggle-squad>{{ 'squad.show'|trans }}</button>
+                                            <div class="squad-list" hidden>
+                                                {% for player in team.players %}
+                                                    <div class="{{ player.isBaseSquad ? 'player-base' : 'player-guest' }}">
+                                                        {{ include('_player_link.html.twig', {playerId: player.playerId, playerName: player.playerName, hasUser: player.hasUser, turboFrame: true}, with_context: false) }}
+                                                        {%- if player.isCaptain %} (к){% endif -%}
+                                                    </div>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </td>
+                                    {% endif %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
                 {% if not showSquads %}
                     {{ include('_squad_hint.html.twig', with_context: false) }}
                 {% endif %}

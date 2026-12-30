@@ -358,3 +358,10 @@
         background: none;
     }
 }
+
+@media (pointer: coarse) {
+    .reject-input,
+    .search-input-sm {
+        font-size: 0.9375rem;
+    }
+}

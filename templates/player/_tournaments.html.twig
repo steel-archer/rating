@@ -1,36 +1,38 @@
 <turbo-frame id="player-tournaments">
     <div class="card card-wide">
         <h2>{{ 'nav.tournaments'|trans }}</h2>
-        <table aria-label="{{ 'nav.tournaments'|trans }}">
-            <thead>
-                <tr>
-                    <th>{{ 'common.tournament'|trans }}</th>
-                    <th></th>
-                    <th>{{ 'common.date'|trans }}</th>
-                    <th></th>
-                    <th></th>
-                    <th>{{ 'common.team'|trans }}</th>
-                    <th>{{ 'common.town'|trans }}</th>
-                    <th>{{ 'common.place'|trans }}</th>
-                    <th>{{ 'common.result'|trans }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for appearance in tournaments %}
-                    <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
-                        <td><a href="{{ path('tournament_show', {id: appearance.tournamentId}) }}" data-turbo-frame="_top" data-turbo="false">{{ appearance.tournamentName }}</a></td>
-                        <td>{{ include('_format_badge.html.twig', {format: appearance.tournamentFormat}, with_context: false) }}</td>
-                        <td>{{ appearance.playedAt ? appearance.playedAt|date('d.m.Y') : '—' }}</td>
-                        <td>{{ appearance.isOnline ? 'On' : '' }}</td>
-                        <td class="one-time-name-hint">{% if appearance.oneTimeName %}<span data-tooltip="{{ 'team.base_name'|trans({'%name%': appearance.teamName ~ ' (' ~ appearance.teamTownName ~ ')'}) }}">^</span>{% endif %}</td>
-                        <td>{{ include('_team_name.html.twig', {teamId: appearance.teamId, teamName: appearance.teamName, oneTimeName: appearance.oneTimeName, turboFrame: true}, with_context: false) }}{% if appearance.isLegionary %} <em>(не в складі)</em>{% endif %}</td>
-                        <td>{{ appearance.teamLocation }}</td>
-                        <td>{{ include('_place_of_total.html.twig', {place: appearance.place, teamsCount: appearance.teamsCount}, with_context: false) }}</td>
-                        <td>{{ appearance.score is not null ? (appearance.maxScore ? appearance.score ~ '/' ~ appearance.maxScore : appearance.score) : '—' }}</td>
+        <div class="table-scroll">
+            <table class="table-stack" aria-label="{{ 'nav.tournaments'|trans }}">
+                <thead>
+                    <tr>
+                        <th>{{ 'common.tournament'|trans }}</th>
+                        <th></th>
+                        <th>{{ 'common.date'|trans }}</th>
+                        <th></th>
+                        <th></th>
+                        <th>{{ 'common.team'|trans }}</th>
+                        <th>{{ 'common.town'|trans }}</th>
+                        <th>{{ 'common.place'|trans }}</th>
+                        <th>{{ 'common.result'|trans }}</th>
                     </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for appearance in tournaments %}
+                        <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
+                            <td><a href="{{ path('tournament_show', {id: appearance.tournamentId}) }}" data-turbo-frame="_top" data-turbo="false">{{ appearance.tournamentName }}</a></td>
+                            <td>{{ include('_format_badge.html.twig', {format: appearance.tournamentFormat}, with_context: false) }}</td>
+                            <td data-label="{{ 'common.date'|trans }}">{{ appearance.playedAt ? appearance.playedAt|date('d.m.Y') : '—' }}</td>
+                            <td>{{ appearance.isOnline ? 'On' : '' }}</td>
+                            <td class="one-time-name-hint">{% if appearance.oneTimeName %}<span data-tooltip="{{ 'team.base_name'|trans({'%name%': appearance.teamName ~ ' (' ~ appearance.teamTownName ~ ')'}) }}">^</span>{% endif %}</td>
+                            <td data-label="{{ 'common.team'|trans }}">{{ include('_team_name.html.twig', {teamId: appearance.teamId, teamName: appearance.teamName, oneTimeName: appearance.oneTimeName, turboFrame: true}, with_context: false) }}{% if appearance.isLegionary %} <em>(не в складі)</em>{% endif %}</td>
+                            <td data-label="{{ 'common.town'|trans }}">{{ appearance.teamLocation }}</td>
+                            <td data-label="{{ 'common.place'|trans }}">{{ include('_place_of_total.html.twig', {place: appearance.place, teamsCount: appearance.teamsCount}, with_context: false) }}</td>
+                            <td data-label="{{ 'common.result'|trans }}">{{ appearance.score is not null ? (appearance.maxScore ? appearance.score ~ '/' ~ appearance.maxScore : appearance.score) : '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
         {{ include('_pagination.html.twig', {paginationRoute: 'player_tournaments', paginationParams: {id: playerId}}) }}
     </div>

@@ -1,0 +1,9 @@
+{
+    "name": "rating-preview",
+    "private": true,
+    "type": "module",
+    "description": "Visual/mobile check of dumped pages in system Chrome (see docs/PREVIEW.md)",
+    "dependencies": {
+        "playwright-core": "^1.50.0"
+    }
+}

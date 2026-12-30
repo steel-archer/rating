@@ -281,3 +281,93 @@ a:hover {
 .nowrap {
     white-space: nowrap;
 }
+
+/* Unstyled file inputs are as wide as their text; keep them inside the card. */
+input[type="file"] {
+    max-width: 100%;
+}
+
+/**
+ * Date and time inputs: iOS Safari gives them an intrinsic minimum width
+ * that ignores width: 100%, so they stick out of narrow cards.
+ */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"] {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/**
+ * Touch screens: iOS Safari zooms into a field whose font is under 16px, and
+ * a finger needs a target of about 44px. Fields without their own font get
+ * the page font instead of the 13px browser default.
+ */
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+        font-size: 1rem;
+    }
+
+    .btn {
+        min-height: 44px;
+    }
+
+    select,
+    input[type="text"],
+    input[type="search"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="url"],
+    input[type="number"],
+    input[type="password"] {
+        min-height: 44px;
+    }
+
+    /**
+     * Text-like buttons sit inside table rows and text, so they keep their
+     * size and get an invisible 44px hit area around them instead.
+     */
+    .btn-toggle-text,
+    .btn-link,
+    .btn-remove,
+    .btn-contacts {
+        position: relative;
+    }
+
+    .btn-toggle-text::before,
+    .btn-link::before,
+    .btn-remove::before,
+    .btn-contacts::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: 44px;
+        transform: translate(-50%, -50%);
+    }
+
+    /**
+     * Without the native look iOS lets the field shrink to its box; the
+     * picker still opens on tap. An empty native field also collapses in
+     * height and centres its value, hence the height and the alignment.
+     */
+    input[type="date"],
+    input[type="datetime-local"],
+    input[type="time"],
+    input[type="month"] {
+        display: block;
+        appearance: none;
+        min-height: 44px;
+        text-align: left;
+    }
+
+    a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+}

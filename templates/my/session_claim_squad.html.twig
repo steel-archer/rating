@@ -90,31 +90,37 @@
 
             <div id="selected-players">
                 <h3>{{ 'squad.selected_players'|trans }} (<span id="player-count">0</span>/{{ maxPlayers }})</h3>
-                <table id="players-table" aria-label="{{ 'common.squad'|trans }}" hidden>
-                    <thead>
-                        <tr>
-                            <th>{{ 'player.full_name'|trans }}</th>
-                            <th>{{ 'squad.location'|trans }}</th>
-                            <th>{{ 'squad.captain_short'|trans }}</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
+                <div class="table-scroll">
+                    <table id="players-table" aria-label="{{ 'common.squad'|trans }}" hidden>
+                        <thead>
+                            <tr>
+                                <th>{{ 'player.full_name'|trans }}</th>
+                                <th>{{ 'squad.location'|trans }}</th>
+                                <th>{{ 'squad.captain_short'|trans }}</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
 
             <div id="squad-suggestions" hidden>
                 <div id="base-squad-section" hidden>
                     <h3>{{ 'squad.base_squad'|trans }}</h3>
-                    <table id="base-squad-table" class="squad-suggest-table" aria-label="{{ 'squad.base_squad'|trans }}">
-                        <tbody id="base-squad-players"></tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table id="base-squad-table" class="squad-suggest-table" aria-label="{{ 'squad.base_squad'|trans }}">
+                            <tbody id="base-squad-players"></tbody>
+                        </table>
+                    </div>
                 </div>
                 <div id="season-players-section" hidden>
                     <h3>{{ 'squad.season_players'|trans }}</h3>
-                    <table id="season-players-table" class="squad-suggest-table" aria-label="{{ 'squad.season_players'|trans }}">
-                        <tbody id="season-players"></tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table id="season-players-table" class="squad-suggest-table" aria-label="{{ 'squad.season_players'|trans }}">
+                            <tbody id="season-players"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 

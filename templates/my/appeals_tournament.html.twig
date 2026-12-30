@@ -11,38 +11,40 @@
 
     {% if appeals is not empty %}
         <div class="card card-wide">
-            <table aria-label="{{ 'appeal.jury_title'|trans }}">
-                <thead>
-                    <tr>
-                        <th>{{ 'appeal.type_label'|trans }}</th>
-                        <th>{{ 'dispute.question_number'|trans }}</th>
-                        <th>{{ 'appeal.text_label'|trans }}</th>
-                        <th>{{ 'tournament.my.status'|trans }}</th>
-                        <th>{{ 'appeal.verdict'|trans }}</th>
-                        <th>{{ 'tournament.my.actions'|trans }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for appeal in appeals %}
-                        <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}" data-appeal-id="{{ appeal.id }}">
-                            <td>{{ ('appeal.type.' ~ appeal.type)|trans }}</td>
-                            <td>{{ appeal.questionNumber }}</td>
-                            <td class="appeal-text">{{ appeal.text|nl2br }}</td>
-                            <td><span class="badge badge-appeal-{{ appeal.status }}">{{ ('appeal.status.' ~ appeal.status)|trans }}</span></td>
-                            <td class="appeal-verdict-cell">{{ appeal.verdict ? appeal.verdict|nl2br : '—' }}</td>
-                            <td>
-                                {% if appeal.status == 'pending' %}
-                                    <div class="appeal-actions">
-                                        <textarea class="appeal-verdict-input" placeholder="{{ 'appeal.verdict'|trans }}" maxlength="5000"></textarea>
-                                        <button type="button" class="btn btn-small btn-success" data-appeal-resolve="{{ path('my_appeal_resolve', {id: appeal.id}) }}" data-action="accept">{{ 'dispute.accept'|trans }}</button>
-                                        <button type="button" class="btn btn-small btn-reject" data-appeal-resolve="{{ path('my_appeal_resolve', {id: appeal.id}) }}" data-action="reject">{{ 'dispute.reject'|trans }}</button>
-                                    </div>
-                                {% endif %}
-                            </td>
+            <div class="table-scroll">
+                <table class="table-stack" aria-label="{{ 'appeal.jury_title'|trans }}">
+                    <thead>
+                        <tr>
+                            <th>{{ 'appeal.type_label'|trans }}</th>
+                            <th>{{ 'dispute.question_number'|trans }}</th>
+                            <th>{{ 'appeal.text_label'|trans }}</th>
+                            <th>{{ 'tournament.my.status'|trans }}</th>
+                            <th>{{ 'appeal.verdict'|trans }}</th>
+                            <th>{{ 'tournament.my.actions'|trans }}</th>
                         </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {% for appeal in appeals %}
+                            <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}" data-appeal-id="{{ appeal.id }}">
+                                <td class="stack-head">{{ ('appeal.type.' ~ appeal.type)|trans }}</td>
+                                <td class="stack-head" data-label="{{ 'dispute.question_number'|trans }}">{{ appeal.questionNumber }}</td>
+                                <td class="appeal-text stack-full" data-label="{{ 'appeal.text_label'|trans }}">{{ appeal.text|nl2br }}</td>
+                                <td class="stack-head"><span class="badge badge-appeal-{{ appeal.status }}">{{ ('appeal.status.' ~ appeal.status)|trans }}</span></td>
+                                <td class="appeal-verdict-cell stack-full" data-label="{{ 'appeal.verdict'|trans }}">{{ appeal.verdict ? appeal.verdict|nl2br : '—' }}</td>
+                                <td class="stack-actions">
+                                    {%- if appeal.status == 'pending' %}
+                                        <div class="appeal-actions">
+                                            <textarea class="search-input appeal-verdict-input" placeholder="{{ 'appeal.verdict'|trans }}" maxlength="5000"></textarea>
+                                            <button type="button" class="btn btn-small btn-success" data-appeal-resolve="{{ path('my_appeal_resolve', {id: appeal.id}) }}" data-action="accept">{{ 'dispute.accept'|trans }}</button>
+                                            <button type="button" class="btn btn-small btn-reject" data-appeal-resolve="{{ path('my_appeal_resolve', {id: appeal.id}) }}" data-action="reject">{{ 'dispute.reject'|trans }}</button>
+                                        </div>
+                                    {% endif -%}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     {% else %}
         <div class="card">

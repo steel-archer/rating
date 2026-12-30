@@ -13,6 +13,7 @@ rating.chgk.info: турніри (очні та синхрони), відігр�
 - Предметна область, терміни, повний цикл турніру: `docs/DOMAIN.md`
 - Огляд архітектури й стеку: `docs/PROJECT_OVERVIEW.md`
 - Продакшн: `docs/DEPLOYMENT.md`
+- Візуальна перевірка сторінок (мобільні, ролі): `docs/PREVIEW.md`
 
 **Стек:** PHP 8.5, Symfony 8, Doctrine ORM 3, MySQL, Redis, Twig + AssetMapper
 (без бандлера) + Stimulus/Turbo, Docker Compose. Вхід — лише через Google OAuth.

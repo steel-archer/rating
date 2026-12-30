@@ -68,6 +68,8 @@ dispute:
   question_number: '№ питання'
   reject: 'Відхилити'
   resolved_count: 'Розглянуто'
+  select: 'Вибрати спірну відповідь'
+  select_all: 'Вибрати всі'
   status:
     accepted: 'Прийнято'
     created: 'Створено'
@@ -251,6 +253,7 @@ name:
 
 nav:
   home: 'Головна'
+  menu: 'Меню'
   moderation: 'Модерація'
   pending_actions: 'Нерозглянутих дій: %count%'
   players: 'Гравці'

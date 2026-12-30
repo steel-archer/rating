@@ -23,6 +23,8 @@ import './team-management.js';
 import './captain-claim.js';
 import './captain-claim-moderate.js';
 import './user-block.js';
+import './nav-menu.js';
+import './tooltip-tap.js';
 import { trans } from './trans.js';
 
 let allExpanded = false;

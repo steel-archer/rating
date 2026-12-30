@@ -45,4 +45,15 @@ footer a:hover {
         gap: 12px;
         text-align: center;
     }
+
+    footer .footer-links {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px 20px;
+    }
+
+    footer .footer-links a {
+        display: inline-block;
+        padding: 8px 0;
+    }
 }

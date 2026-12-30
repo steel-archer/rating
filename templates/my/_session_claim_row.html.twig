@@ -10,17 +10,17 @@
                                         {% endif %}
                                     {% endif %}
                                 </td>
-                                <td>{{ claim.townName }}{% if claim.isOnline and claim.townName != 'Онлайн' %} (онлайн){% endif %}</td>
-                                <td>{{ claim.playedAt ? claim.playedAt|date('d.m.Y') : '—' }}</td>
-                                <td>{{ claim.estimatedTeams ?? '—' }}</td>
-                                <td class="cell-contacts">
+                                <td data-label="{{ 'common.town'|trans }}">{{ claim.townName }}{% if claim.isOnline and claim.townName != 'Онлайн' %} (онлайн){% endif %}</td>
+                                <td data-label="{{ 'session_claim.estimated_date'|trans }}">{{ claim.playedAt ? claim.playedAt|date('d.m.Y') : '—' }}</td>
+                                <td data-label="{{ 'session_claim.estimated_teams_short'|trans }}">{{ claim.estimatedTeams ?? '—' }}</td>
+                                <td class="cell-contacts" data-label="{{ 'venue.representative'|trans }}">
                                     {{ include('_player_link.html.twig', {playerId: claim.playerId, playerName: claim.playerName, hasUser: claim.playerHasUser}, with_context: false) }}
                                     {{ include('_contacts_button.html.twig', {contacts: claim.playerContacts}, with_context: false) }}
                                 </td>
-                                <td>
+                                <td data-label="{{ 'venue.host'|trans }}">
                                     {{ include('_player_link.html.twig', {playerId: claim.hostId, playerName: claim.hostName, hasUser: claim.hostHasUser}, with_context: false) }}
                                 </td>
-                                <td>
+                                <td data-label="{{ 'session_claim.announcement_link'|trans }}">
                                     {% set announcementUrl = claim.announcementUrl|safe_url %}
                                     {% if announcementUrl %}
                                         <a href="{{ announcementUrl }}" target="_blank" rel="noopener noreferrer nofollow">{{ 'session_claim.announcement_link'|trans }}</a>
@@ -29,7 +29,7 @@
                                     {% endif %}
                                 </td>
                                 {% if showActions is defined and showActions %}
-                                    <td>
+                                    <td class="stack-actions">
                                         <div class="moderation-actions">
                                             <input type="text" class="reject-input" placeholder="{{ 'moderator.reject_comment'|trans }}" data-session-reject-comment="{{ claim.sessionId }}">
                                             <div class="moderation-buttons">
@@ -40,12 +40,12 @@
                                     </td>
                                 {% endif %}
                                 {% if showRevoke is defined and showRevoke %}
-                                    <td>
+                                    <td class="stack-actions">
                                         <button type="button" class="btn btn-reject" data-session-revoke="{{ claim.sessionId }}">{{ 'session_claim.revoke'|trans }}</button>
                                     </td>
                                 {% endif %}
                                 {% if showReapprove is defined and showReapprove %}
-                                    <td>
+                                    <td class="stack-actions">
                                         {% if claim.comment %}
                                             <p class="reject-comment">{{ 'session_claim.reject_reason'|trans }}: {{ claim.comment }}</p>
                                         {% endif %}

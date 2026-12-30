@@ -139,6 +139,154 @@ th [data-tooltip]:hover::after {
     max-width: 100%;
 }
 
+/* A button in a narrow column must not break into one word per line. */
+td .btn,
+td .search-btn {
+    white-space: nowrap;
+}
+
+@media (width <= 640px) {
+    th,
+    td {
+        padding: 8px 6px;
+    }
+}
+
+/**
+ * .table-stack: on phones every row becomes a small card.
+ * - The head cells form the first line: the first cell, or the cells marked
+ *   .stack-head when a row has any. The other cells wrap below it (an empty
+ *   full-width tr::before is the line break).
+ * - A cell with data-label shows the label before its value; .stack-full
+ *   takes the whole width (squads, long texts).
+ * - Empty cells and cells whose only element is hidden are not shown.
+ * - Header cells with a link, a button or a checkbox (sorting, "show all",
+ *   "select all") stay visible as a bar above the cards; the rest of the
+ *   header is hidden. A data-label on such a cell is shown as its text.
+ * - .stack-actions puts the action buttons on their own line.
+ */
+@media (width <= 640px) {
+    .table-stack,
+    .table-stack thead,
+    .table-stack tbody {
+        display: block;
+    }
+
+    .table-stack thead:not(:has(a, button, input)) {
+        display: none;
+    }
+
+    .table-stack thead tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 20px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .table-stack thead th {
+        padding: 0;
+        border: 0;
+    }
+
+    .table-stack thead th:not(:has(a, button, input)) {
+        display: none;
+    }
+
+    .table-stack thead th a,
+    .table-stack thead th button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .table-stack thead th:has(> input) {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+    }
+
+    .table-stack thead th[data-label]::after {
+        content: attr(data-label);
+        color: var(--text-secondary);
+        font-weight: 400;
+    }
+
+    .table-stack tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 12px;
+        padding: 10px 8px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .table-stack tbody tr::before {
+        content: "";
+        flex-basis: 100%;
+        order: 1;
+    }
+
+    .table-stack tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .table-stack td {
+        order: 2;
+        padding: 0;
+        border: 0;
+    }
+
+    .table-stack td:first-child,
+    .table-stack td.stack-head {
+        order: 0;
+        font-weight: 500;
+    }
+
+    .table-stack tr:has(> .stack-head) > td:first-child:not(.stack-head) {
+        order: 2;
+        font-weight: inherit;
+    }
+
+    .table-stack td.stack-full {
+        flex-basis: 100%;
+    }
+
+    .table-stack td.stack-actions {
+        display: flex;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 6px;
+    }
+
+    .table-stack td.stack-actions > .moderation-actions,
+    .table-stack td.stack-actions > .reject-comment,
+    .table-stack td.stack-actions > .dispute-actions,
+    .table-stack td.stack-actions > .appeal-actions {
+        flex-basis: 100%;
+    }
+
+    .table-stack .dispute-comment-input,
+    .table-stack .appeal-verdict-input {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .table-stack td:empty,
+    .table-stack td:has(> [hidden]:only-child) {
+        display: none;
+    }
+
+    .table-stack td[data-label]::before {
+        content: attr(data-label) ": ";
+        color: var(--text-secondary);
+        font-size: 0.8125rem;
+        font-weight: 400;
+    }
+}
+
 .results-breakdown {
     white-space: nowrap;
 }

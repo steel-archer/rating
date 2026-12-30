@@ -90,3 +90,25 @@
     color: #1e40af;
     font-size: 0.875rem;
 }
+
+@media (width <= 640px) {
+    .contacts-row .form-group {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        white-space: normal;
+    }
+
+    .contacts-row label {
+        min-width: 0;
+    }
+
+    .contacts-row .search-input {
+        width: 100%;
+    }
+
+    .contact-value {
+        padding: 0;
+        overflow-wrap: anywhere;
+    }
+}

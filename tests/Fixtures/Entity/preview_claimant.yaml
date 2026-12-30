@@ -1,0 +1,10 @@
+# Used by tests/Preview only: a Google user without a player whose name
+# prefills the player claim form, so the page asks for similar players.
+App\Common\Entity\User:
+    user_preview_claimant:
+        email: 'claimant@example.com'
+        googleId: 'google_preview_claimant'
+        roles: []
+        lastName: 'Адамс'
+        firstName: 'Тетяна'
+        player: null

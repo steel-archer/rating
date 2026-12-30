@@ -21,26 +21,28 @@
     </div>
 
     {% if players is not empty %}
-        <table aria-label="{{ 'player_claim.existing_title'|trans }}">
-            <thead>
-                <tr>
-                    <th>{{ 'player.full_name'|trans }}</th>
-                    <th>{{ 'common.town'|trans }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for p in players %}
-                    <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
-                        <td>{{ p.fullName }}</td>
-                        <td>{{ p.townName ?? '' }}</td>
-                        <td>
-                            {{ include('player_claim/_pick_button.html.twig', {player: p}, with_context: false) }}
-                        </td>
+        <div class="table-scroll">
+            <table aria-label="{{ 'player_claim.existing_title'|trans }}">
+                <thead>
+                    <tr>
+                        <th>{{ 'player.full_name'|trans }}</th>
+                        <th>{{ 'common.town'|trans }}</th>
+                        <th></th>
                     </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for p in players %}
+                        <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
+                            <td>{{ p.fullName }}</td>
+                            <td>{{ p.townName ?? '' }}</td>
+                            <td>
+                                {{ include('player_claim/_pick_button.html.twig', {player: p}, with_context: false) }}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
         {{ include('_pagination.html.twig', {paginationRoute: 'player_claim_search', paginationParams: filters}) }}
     {% elseif filters is not empty %}
