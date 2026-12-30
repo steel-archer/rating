@@ -1,0 +1,35 @@
+/**
+ * Touch screens: [data-tooltip] hints open on tap (assets/tooltip-tap.js) and
+ * show as a bar at the bottom of the screen, so they never stick out of the
+ * page or get clipped by .table-scroll. Closed hints take no space at all.
+ * Must be imported after the files that style the hints (table.css,
+ * tournament-form.css): the rules below have the same specificity.
+ */
+@media (hover: none) {
+    [data-tooltip]::after {
+        display: none;
+    }
+
+    [data-tooltip].tooltip-open::after {
+        display: block;
+        position: fixed;
+        inset: auto var(--content-padding) calc(16px + env(safe-area-inset-bottom));
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 10px 14px;
+        transform: none;
+        border-radius: 8px;
+        background: var(--text);
+        color: var(--surface);
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        font-size: 0.875rem;
+        font-style: normal;
+        font-weight: 400;
+        line-height: 1.4;
+        text-align: left;
+        white-space: normal;
+        opacity: 1;
+        z-index: 1000;
+    }
+}
