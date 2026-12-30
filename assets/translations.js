@@ -60,6 +60,8 @@ export default {
     "dispute.question_number": "№ питання",
     "dispute.reject": "Відхилити",
     "dispute.resolved_count": "Розглянуто",
+    "dispute.select": "Вибрати спірну відповідь",
+    "dispute.select_all": "Вибрати всі",
     "dispute.status.accepted": "Прийнято",
     "dispute.status.created": "Створено",
     "dispute.status.rejected": "Відхилено",

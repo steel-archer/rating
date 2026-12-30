@@ -154,8 +154,10 @@ th [data-tooltip]:hover::after {
  * - A cell with data-label shows the label before its value; .stack-full
  *   takes the whole width (squads, long texts).
  * - Empty cells and cells whose only element is hidden are not shown.
- * - Header cells with a link or a button (sorting, "show all") stay visible
- *   as a bar above the cards; the rest of the header is hidden.
+ * - Header cells with a link, a button or a checkbox (sorting, "show all",
+ *   "select all") stay visible as a bar above the cards; the rest of the
+ *   header is hidden. A data-label on such a cell is shown as its text.
+ * - .stack-actions puts the action buttons on their own line.
  */
 @media (width <= 640px) {
     .table-stack,
@@ -164,7 +166,7 @@ th [data-tooltip]:hover::after {
         display: block;
     }
 
-    .table-stack thead:not(:has(a, button)) {
+    .table-stack thead:not(:has(a, button, input)) {
         display: none;
     }
 
@@ -181,7 +183,7 @@ th [data-tooltip]:hover::after {
         border: 0;
     }
 
-    .table-stack thead th:not(:has(a, button)) {
+    .table-stack thead th:not(:has(a, button, input)) {
         display: none;
     }
 
@@ -190,6 +192,19 @@ th [data-tooltip]:hover::after {
         display: inline-flex;
         align-items: center;
         min-height: 44px;
+    }
+
+    .table-stack thead th:has(> input) {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+    }
+
+    .table-stack thead th[data-label]::after {
+        content: attr(data-label);
+        color: var(--text-secondary);
+        font-weight: 400;
     }
 
     .table-stack tbody tr {
@@ -230,6 +245,14 @@ th [data-tooltip]:hover::after {
 
     .table-stack td.stack-full {
         flex-basis: 100%;
+    }
+
+    .table-stack td.stack-actions {
+        display: flex;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 6px;
     }
 
     .table-stack td:empty,

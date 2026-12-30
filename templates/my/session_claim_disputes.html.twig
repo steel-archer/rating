@@ -46,10 +46,10 @@
             <h2>{{ 'dispute.list_title'|trans }}</h2>
             <form id="dispute-submit-form" data-url="{{ path('my_session_claim_dispute_submit', {id: session.id}) }}">
                 <div class="table-scroll">
-                    <table aria-label="{{ 'dispute.list_title'|trans }}">
+                    <table class="table-stack" aria-label="{{ 'dispute.list_title'|trans }}">
                         <thead>
                             <tr>
-                                <th><input type="checkbox" id="dispute-select-all"></th>
+                                <th data-label="{{ 'dispute.select_all'|trans }}"><input type="checkbox" id="dispute-select-all" aria-label="{{ 'dispute.select_all'|trans }}"></th>
                                 <th>{{ 'common.team'|trans }}</th>
                                 <th>{{ 'dispute.question_number'|trans }}</th>
                                 <th>{{ 'dispute.answer_text'|trans }}</th>
@@ -61,20 +61,20 @@
                         <tbody>
                             {% for dispute in disputes %}
                                 <tr>
-                                    <td>
-                                        {% if dispute.status == 'created' %}
-                                            <input type="checkbox" name="ids[]" value="{{ dispute.id }}" class="dispute-checkbox">
-                                        {% endif %}
+                                    <td class="stack-head">
+                                        {%- if dispute.status == 'created' %}
+                                            <input type="checkbox" name="ids[]" value="{{ dispute.id }}" class="dispute-checkbox" aria-label="{{ 'dispute.select'|trans }}">
+                                        {% endif -%}
                                     </td>
-                                    <td>{{ dispute.teamName }}</td>
-                                    <td>{{ dispute.questionNumber }}</td>
-                                    <td>{{ dispute.text }}</td>
-                                    <td><span class="badge badge-dispute-{{ dispute.status }}">{{ ('dispute.status.' ~ dispute.status)|trans }}</span></td>
-                                    <td>{{ dispute.comment ?? '—' }}</td>
-                                    <td>
-                                        {% if dispute.status == 'created' %}
+                                    <td class="stack-head">{{ dispute.teamName }}</td>
+                                    <td class="stack-head" data-label="{{ 'dispute.question_number'|trans }}">{{ dispute.questionNumber }}</td>
+                                    <td class="stack-full" data-label="{{ 'dispute.answer_text'|trans }}">{{ dispute.text }}</td>
+                                    <td class="stack-head"><span class="badge badge-dispute-{{ dispute.status }}">{{ ('dispute.status.' ~ dispute.status)|trans }}</span></td>
+                                    <td class="stack-full" data-label="{{ 'dispute.comment'|trans }}">{{ dispute.comment ?? '—' }}</td>
+                                    <td class="stack-actions">
+                                        {%- if dispute.status == 'created' %}
                                             <button type="button" class="btn btn-small btn-reject" data-dispute-delete="{{ path('my_session_claim_dispute_delete', {id: dispute.id}) }}">{{ 'dispute.delete'|trans }}</button>
-                                        {% endif %}
+                                        {% endif -%}
                                     </td>
                                 </tr>
                             {% endfor %}
