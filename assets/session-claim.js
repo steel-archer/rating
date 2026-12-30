@@ -382,7 +382,11 @@ function extractTournamentId(card) {
 }
 
 /**
- * Clone a card's heading/table shell (empty tbody) for another section.
+ * Clone a card's heading and table shell (empty tbody) for another section.
+ *
+ * The table is cloned as a DOM node together with its .table-scroll wrapper,
+ * so it keeps its classes (mobile layout) and the tournament name is never
+ * parsed as HTML.
  *
  * @param {Element} sourceCard
  * @param {string} newId
@@ -390,39 +394,26 @@ function extractTournamentId(card) {
  * @returns {HTMLElement}
  */
 function cloneCardShell(sourceCard, newId, keepActionsColumn) {
-    const heading = sourceCard.querySelector('h3');
-    const headingHtml = heading ? heading.outerHTML : '';
-    const tableLabel = sourceCard.querySelector('table')?.getAttribute('aria-label') || '';
-
     const newCard = document.createElement('div');
     newCard.className = 'card card-wide';
     newCard.id = newId;
-    newCard.innerHTML = `${headingHtml}
-                <table aria-label="${tableLabel}">
-                    <thead>
-                        ${cloneTableHeader(sourceCard, keepActionsColumn)}
-                    </thead>
-                    <tbody></tbody>
-                </table>`;
+
+    const heading = sourceCard.querySelector('h3');
+    if (heading) {
+        newCard.appendChild(heading.cloneNode(true));
+    }
+
+    const tableShell = sourceCard.querySelector('.table-scroll') ?? sourceCard.querySelector('table');
+    if (tableShell) {
+        const clone = /** @type {HTMLElement} */ (tableShell.cloneNode(true));
+        clone.querySelectorAll('tbody').forEach(tbody => tbody.replaceChildren());
+        if (!keepActionsColumn) {
+            clone.querySelector('thead tr th:last-child')?.remove();
+        }
+        newCard.appendChild(clone);
+    }
 
     return newCard;
-}
-
-/**
- * @param {Element} sourceCard
- * @param {boolean} keepActionsColumn
- * @returns {string}
- */
-function cloneTableHeader(sourceCard, keepActionsColumn) {
-    const headerRow = sourceCard.querySelector('thead tr');
-    if (!headerRow) {
-        return '';
-    }
-    const clone = /** @type {HTMLElement} */ (headerRow.cloneNode(true));
-    if (!keepActionsColumn) {
-        clone.querySelector('th:last-child')?.remove();
-    }
-    return clone.outerHTML;
 }
 
 /**

@@ -255,6 +255,11 @@ th [data-tooltip]:hover::after {
         margin-top: 6px;
     }
 
+    .table-stack td.stack-actions > .moderation-actions,
+    .table-stack td.stack-actions > .reject-comment {
+        flex-basis: 100%;
+    }
+
     .table-stack td:empty,
     .table-stack td:has(> [hidden]:only-child) {
         display: none;
