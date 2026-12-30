@@ -6,15 +6,15 @@ namespace App\Common\Repository;
 
 use App\Common\Contract\PlayerTeamProviderInterface;
 use App\Common\DTO\Request\PlayerListRequestDTO;
-use App\Common\DTO\Response\Player\FreePlayerListItemDTO;
+use App\Common\DTO\Request\PlayerSimilarityQueryDTO;
 use App\Common\DTO\Response\Player\PlayerListItemDTO;
+use App\Common\DTO\Response\Player\PlayerSimilarityCandidateDTO;
+use App\Common\DTO\Response\Player\PlayerSnapshotDTO;
 use App\Common\DTO\Response\SuggestItemDTO;
 use App\Common\Entity\Player;
-use App\Common\Entity\PlayerClaim;
 use App\Common\Entity\Season;
 use App\Common\Entity\User;
 use App\Common\Helper\LikeEscape;
-use App\Common\Helper\NameSimilarity;
 use App\Common\Mapping\Mapper;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\NonUniqueResultException;
@@ -28,9 +28,9 @@ class PlayerRepository extends ServiceEntityRepository
     private const int PER_PAGE = 50;
 
     /**
-     * Number of leading letters used to pick candidates for the duplicate search.
+     * Number of leading letters used to pick candidates for the similar players search.
      */
-    private const int DUPLICATE_PREFIX_LENGTH = 2;
+    private const int SIMILARITY_PREFIX_LENGTH = 2;
 
     public function __construct(
         ManagerRegistry $registry,
@@ -115,7 +115,7 @@ class PlayerRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<FreePlayerListItemDTO>
+     * @return list<PlayerSnapshotDTO>
      */
     public function findFreeForList(PlayerListRequestDTO $requestDto): array
     {
@@ -123,7 +123,14 @@ class PlayerRepository extends ServiceEntityRepository
             ->select(
                 'p.id',
                 "CONCAT(p.lastName, ' ', p.firstName, ' ', COALESCE(p.patronymic, '')) AS fullName",
+                'p.lastName',
+                'p.firstName',
+                'p.patronymic',
+                'town.id AS townId',
                 'town.name AS townName',
+                'country.id AS countryId',
+                'country.name AS countryName',
+                'p.updatedAt',
             )
             ->leftJoin(User::class, 'u', 'WITH', 'u.player = p')
             ->andWhere('u.id IS NULL')
@@ -134,7 +141,7 @@ class PlayerRepository extends ServiceEntityRepository
             ->getQuery()
             ->getArrayResult();
 
-        return $this->mapper->mapMultiple($rows, FreePlayerListItemDTO::class);
+        return $this->mapper->mapMultiple($rows, PlayerSnapshotDTO::class);
     }
 
     /**
@@ -154,91 +161,45 @@ class PlayerRepository extends ServiceEntityRepository
     }
 
     /**
-     * Finds players without an account whose last and first names are the same as in the
-     * "new player" claims or differ by a typo, so a moderator can link a claim instead of
-     * creating a duplicate. The closest matches come first.
+     * Picks players that may be the same persons as the given queries: either name of a player
+     * starts with the same leading letters as either name of a query (in any order, so swapped
+     * names are covered too). The caller compares names precisely afterwards.
      *
-     * @param list<PlayerClaim> $claims
-     * @return array<int, list<Player>> players grouped by claim id
+     * @param list<PlayerSimilarityQueryDTO> $queries
+     * @return list<PlayerSimilarityCandidateDTO>
      */
-    public function findFreeDuplicatesForClaims(array $claims): array
+    public function findSimilarityCandidates(array $queries): array
     {
-        $newClaims = array_values(array_filter($claims, static fn(PlayerClaim $claim): bool => $claim->isNew()));
-
-        if ($newClaims === []) {
-            return [];
-        }
-
         $qb = $this->createQueryBuilder('p')
-            ->select('p.id', 'p.lastName', 'p.firstName')
-            ->leftJoin('p.user', 'u')
-            ->andWhere('u.id IS NULL');
-
+            ->select(sprintf(
+                'NEW %s(p.id, p.lastName, p.firstName, p.patronymic, town.id, town.name, country.id, country.name, u.id, p.updatedAt)',
+                PlayerSimilarityCandidateDTO::class,
+            ))
+            ->leftJoin('p.town', 'town')
+            ->leftJoin('town.country', 'country')
+            ->leftJoin('p.user', 'u');
         $conditions = $qb->expr()->orX();
 
-        foreach ($newClaims as $index => $claim) {
-            // A typo rarely hits the first letters of both names, so either prefix is enough to become a candidate.
-            $conditions->add("p.lastName LIKE :lastName$index");
-            $qb->setParameter("lastName$index", LikeEscape::startsWith(mb_substr($claim->getLastName(), 0, self::DUPLICATE_PREFIX_LENGTH)));
-
-            if ($claim->getFirstName() !== null && $claim->getFirstName() !== '') {
-                $conditions->add("p.firstName LIKE :firstName$index");
-                $qb->setParameter("firstName$index", LikeEscape::startsWith(mb_substr($claim->getFirstName(), 0, self::DUPLICATE_PREFIX_LENGTH)));
-            }
-        }
-
-        $candidates = $qb->andWhere($conditions)->getQuery()->getArrayResult();
-
-        /** @var array<int, array<int, int>> $distancesByClaim claim id => player id => total distance */
-        $distancesByClaim = [];
-
-        foreach ($newClaims as $claim) {
-            foreach ($candidates as $candidate) {
-                if (
-                    !NameSimilarity::isSimilar($claim->getLastName(), $candidate['lastName'])
-                    || !NameSimilarity::isSimilar($claim->getFirstName() ?? '', $candidate['firstName'])
-                ) {
+        foreach ($queries as $index => $query) {
+            // A typo rarely hits the first letters of both names, so a matching prefix of any name is enough.
+            foreach (['lastName' => $query->lastName, 'firstName' => $query->firstName] as $field => $value) {
+                if ($value === '') {
                     continue;
                 }
 
-                $distancesByClaim[(int) $claim->getId()][$candidate['id']] =
-                    NameSimilarity::distance($claim->getLastName(), $candidate['lastName'])
-                    + NameSimilarity::distance($claim->getFirstName() ?? '', $candidate['firstName']);
+                $conditions->add("p.lastName LIKE :$field$index OR p.firstName LIKE :$field$index");
+                $qb->setParameter(
+                    "$field$index",
+                    LikeEscape::startsWith(mb_substr($value, 0, self::SIMILARITY_PREFIX_LENGTH)),
+                );
             }
         }
 
-        if ($distancesByClaim === []) {
+        if ($conditions->count() === 0) {
             return [];
         }
 
-        $playerIds = array_values(array_unique(array_merge(...array_map('array_keys', $distancesByClaim))));
-
-        /** @var list<Player> $players */
-        $players = $this->createQueryBuilder('p')
-            ->leftJoin('p.town', 'town')
-            ->addSelect('town')
-            ->where('p.id IN (:ids)')
-            ->setParameter('ids', $playerIds)
-            ->getQuery()
-            ->getResult();
-
-        $playersById = [];
-
-        foreach ($players as $player) {
-            $playersById[$player->getId()] = $player;
-        }
-
-        $result = [];
-
-        foreach ($distancesByClaim as $claimId => $distances) {
-            asort($distances);
-
-            foreach (array_keys($distances) as $playerId) {
-                $result[$claimId][] = $playersById[$playerId];
-            }
-        }
-
-        return $result;
+        return $qb->andWhere($conditions)->getQuery()->getResult();
     }
 
     /**

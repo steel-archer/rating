@@ -52,9 +52,43 @@ fileMatchPattern: 'src/**/Entity/**|src/**/Repository/**|migrations/**'
 | town | ManyToOne | Town | ✓ | |
 | user | OneToOne | User | ✓ | mappedBy: player |
 
+### PlayerChange
+
+Одне значення гравця, змінене затвердженою заявкою. Сервіс записує рядок на кожне змінене поле в тій самій транзакції, що й затвердження, зі старим і новим значенням, тож хибне затвердження можна відкотити вручну. Для нового гравця нічого не записується. Інтерфейсу перегляду поки немає.
+
+**Файл:** `src/Common/Entity/PlayerChange.php`
+
+**Таблиця:** `common_player_change`
+
+#### Поля
+
+| Поле | Тип | Nullable | Примітка |
+|------|-----|----------|----------|
+| id | int | — | PK, auto |
+| field | enum | — | `App\Common\Enum\PlayerClaimField`: `lastName`, `firstName`, `patronymic`, `town` |
+| oldValue | string(255) | ✓ | значення до зміни (для міста його назва) |
+| newValue | string(255) | ✓ | значення після зміни, `null` означає, що значення видалено |
+| createdAt | DateTimeImmutable | — | задається конструктором PHP |
+
+#### Зв'язки
+
+| Поле | Тип | Ціль | Nullable | Примітка |
+|------|-----|------|----------|----------|
+| player | ManyToOne | Player | — | `ON DELETE CASCADE` |
+| claim | ManyToOne | PlayerClaim | ✓ | заявка, через яку змінено; `ON DELETE SET NULL` |
+| moderator | ManyToOne | User | ✓ | хто затвердив; `ON DELETE SET NULL` |
+
+#### Індекси
+
+- **IDX_player_change_player**: (player_id)
+- **IDX_player_change_claim**: (claim_id)
+- **IDX_player_change_moderator**: (moderator_id)
+
 ### PlayerClaim
 
 Заявка користувача на прив'язку до існуючого або створення нового гравця в системі.
+
+Поля імені, міста та країни завжди містять те, що ввів користувач. Якщо `player` не заданий, це дані нового гравця. Якщо задано, це пропозиція виправлень до даних гравця: модератор порівнює її зі збереженими значеннями й застосовує вибрані поля. Заявка без `firstName` з заданим `player` подана до появи виправлень: її `lastName` лише копія імені гравця на момент подання, тож вона нічого не змінює.
 
 **Файл:** `src/Common/Entity/PlayerClaim.php`
 
@@ -74,7 +108,7 @@ fileMatchPattern: 'src/**/Entity/**|src/**/Repository/**|migrations/**'
 | Поле | Тип | Ціль | Nullable | Примітка |
 |------|-----|------|----------|----------|
 | user | ManyToOne | User | — | |
-| player | ManyToOne | Player | ✓ | |
+| player | ManyToOne | Player | ✓ | наявний гравець, до якого привʼязується користувач |
 | town | ManyToOne | Town | ✓ | |
 | country | ManyToOne | Country | ✓ | країна (з довідника) для нового міста, введеного вручну |
 
@@ -633,6 +667,7 @@ fileMatchPattern: 'src/**/Entity/**|src/**/Repository/**|migrations/**'
 
 | Модуль | Enum | Значення | Початкове значення PHP у сутності |
 |--------|------|----------|----------------------------------|
+| Common | PlayerClaimField | `lastName`, `firstName`, `patronymic`, `town` | не задано; значення гравця, які модератор приймає чи ні |
 | Common | PlayerClaimStatus | `pending`, `approved`, `rejected` | `pending` |
 | Classic | CaptainClaimStatus | `pending`, `approved`, `rejected` | `pending` |
 | Classic | SessionClaimStatus | `pending`, `approved`, `rejected`, `revoked` | `pending` |

@@ -1,0 +1,19 @@
+<turbo-frame id="claim-similar" aria-live="polite">
+    {% if players is not empty %}
+        <div class="claim-suggestions">
+            <h3>{{ 'player_claim.similar_title'|trans }}</h3>
+            <p class="hint">{{ 'player_claim.similar_hint'|trans }}</p>
+            <ul class="claim-suggestions-list">
+                {% for player in players %}
+                    <li class="claim-suggestions-item">
+                        <span>
+                            {{ player.fullName }}
+                            {%- if player.townName %} <span class="claim-suggestions-town">{{ player.townName }}{% if player.countryName %}, {{ player.countryName }}{% endif %}</span>{% endif %}
+                        </span>
+                        {{ include('player_claim/_pick_button.html.twig', {player: player}, with_context: false) }}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+</turbo-frame>

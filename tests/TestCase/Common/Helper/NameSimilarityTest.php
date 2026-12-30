@@ -31,6 +31,30 @@ class NameSimilarityTest extends TestCase
         yield 'too many edits' => ['Андрій', 'Андрюхін', false];
         yield 'short names must match exactly' => ['Ян', 'Іл', false];
         yield 'empty value is not similar to a name' => ['', 'Сергій', false];
+        yield 'names differing in length by the tolerance are still similar' => ['Шевчен', 'Шевченко', true];
+        yield 'a very long value is not similar to a name' => ['Ко' . str_repeat('а', 253), 'Коваль', false];
+        yield 'two very long equal values are similar' => [str_repeat('а', 255), str_repeat('а', 255), true];
+    }
+
+    /**
+     * The length check in isSimilar() only speeds things up: the answer must be the one the full distance gives.
+     */
+    public function testIsSimilarMatchesTheDistanceAgainstTheTolerance(): void
+    {
+        $names = ['', 'Ян', 'Іл', 'Сергій', 'Сергї', 'Сергей', 'Олександр', 'Александр', 'Дмитро', 'Дима', 'Андрюхін', 'Андрій', "Дзюб'як", 'Дзюбяк', 'Шевчен', 'Шевченко'];
+
+        foreach ($names as $first) {
+            foreach ($names as $second) {
+                $letters = static fn(string $value): int => mb_strlen(preg_replace('/[^\p{L}]/u', '', $value) ?? '');
+                $tolerance = min(2, intdiv(max($letters($first), $letters($second)), 3));
+
+                static::assertSame(
+                    NameSimilarity::distance($first, $second) <= $tolerance,
+                    NameSimilarity::isSimilar($first, $second),
+                    sprintf('"%s" and "%s"', $first, $second),
+                );
+            }
+        }
     }
 
     public function testDistanceCountsEditsInUnicodeLetters(): void

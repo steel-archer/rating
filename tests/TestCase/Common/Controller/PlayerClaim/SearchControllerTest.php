@@ -59,6 +59,15 @@ class SearchControllerTest extends WebTestCase
             'afterCallback' => static function (Crawler $crawler, array $objects) {
                 // Franko is free (no user linked), Shevchenko is taken by user_with_player
                 static::assertStringContainsString('Франко', $crawler->text());
+                // The button carries the stored data that fills the claim form.
+                $button = $crawler->filter('button[data-player-claim-pick]');
+                static::assertCount(1, $button);
+                static::assertSame((string) $objects['player_franko']->getId(), $button->attr('data-player-claim-pick'));
+                static::assertSame('Франко', $button->attr('data-last-name'));
+                static::assertSame('Іван', $button->attr('data-first-name'));
+                static::assertSame('Якович', $button->attr('data-patronymic'));
+                static::assertSame('Львів', $button->attr('data-town-name'));
+                static::assertSame('Україна', $button->attr('data-country-name'));
             },
         ];
 

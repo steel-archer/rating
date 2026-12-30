@@ -29,17 +29,57 @@
         <p class="hint">{{ 'contact.visibility_warning'|trans }}</p>
     </div>
 
-    <label class="checkbox-label" for="claim-terms">
-        <input type="checkbox" id="claim-terms" class="checkbox-input" required>
-        <span class="checkbox-box"></span>
-        <span>{{ 'player_claim.terms_accept'|trans({'%license_url%': path('license'), '%privacy_url%': path('privacy')})|raw }}</span>
-    </label>
+    <div class="card">
+        <h2>{{ 'player_claim.form_title'|trans }}</h2>
+        <p class="claim-form-intro">{{ 'player_claim.form_description'|trans }}</p>
 
-    <div class="cards-row">
-        <div class="card">
-            <h2>{{ 'player_claim.existing_title'|trans }}</h2>
-            <p>{{ 'player_claim.existing_description'|trans }}</p>
+        <div id="player-claim-selected" class="claim-selected" aria-live="polite" hidden>
+            <div class="claim-selected-row">
+                <span>{{ 'player_claim.selected'|trans }} <strong data-selected-name></strong></span>
+                <button type="button" class="btn-link" data-player-claim-unpick>{{ 'player_claim.unpick'|trans }}</button>
+            </div>
+            <small class="hint">{{ 'player_claim.selected_hint'|trans }}</small>
+        </div>
 
+        <form id="player-claim-form" data-url="{{ path('player_claim_submit') }}" data-similar-url="{{ path('player_claim_similar') }}">
+            <input type="hidden" name="playerId">
+            <div class="claim-form-grid">
+                <div class="form-group">
+                    <input type="text" name="lastName" required maxlength="255" placeholder="{{ 'player.last_name'|trans }} *" value="{{ app.user.lastName }}" class="search-input" autocomplete="off">
+                    <small class="hint" data-was="lastName" hidden></small>
+                </div>
+                <div class="form-group">
+                    <input type="text" name="firstName" required maxlength="255" placeholder="{{ 'player.first_name'|trans }} *" value="{{ app.user.firstName }}" class="search-input" autocomplete="off">
+                    <small class="hint" data-was="firstName" hidden></small>
+                </div>
+                <div class="form-group">
+                    <input type="text" name="patronymic" maxlength="255" placeholder="{{ 'player.patronymic'|trans }}" class="search-input" autocomplete="off">
+                    <small class="hint" data-was="patronymic" hidden></small>
+                </div>
+                <div class="form-group">
+                    <div class="suggest-wrapper" data-suggest-url="{{ path('api_countries_suggest') }}" data-suggest-country-input>
+                        <input type="text" data-suggest-input placeholder="{{ 'common.country'|trans }}" class="search-input" autocomplete="off">
+                        <input type="hidden" name="countryId" data-suggest-hidden>
+                        <div class="suggest-dropdown" data-suggest-dropdown></div>
+                    </div>
+                    <small class="hint" data-was="country" hidden></small>
+                </div>
+                <div class="form-group">
+                    <div class="suggest-wrapper" data-suggest-url="{{ path('api_towns_suggest') }}" data-suggest-country="countryId" data-suggest-require-country data-suggest-town-input>
+                        <input type="text" data-suggest-input placeholder="{{ 'common.town'|trans }}" class="search-input" autocomplete="off" disabled>
+                        <input type="hidden" name="townId" data-suggest-hidden>
+                        <div class="suggest-dropdown" data-suggest-dropdown></div>
+                    </div>
+                    <small class="hint" data-was="town" hidden></small>
+                </div>
+            </div>
+            <div id="player-claim-status" class="form-error" role="alert" hidden></div>
+        </form>
+
+        <turbo-frame id="claim-similar" aria-live="polite"></turbo-frame>
+
+        <details class="claim-manual-search">
+            <summary>{{ 'player_claim.manual_search'|trans }}</summary>
             <turbo-frame id="claim-search">
                 <div class="search-form">
                     <form action="{{ path('player_claim_search') }}" method="get">
@@ -62,39 +102,13 @@
                     </form>
                 </div>
             </turbo-frame>
-        </div>
-
-        <div class="card">
-            <h2>{{ 'player_claim.new_title'|trans }}</h2>
-            <p>{{ 'player_claim.new_description'|trans }}</p>
-
-            <form id="player-claim-new-form" data-url="{{ path('player_claim_new') }}">
-                <div class="form-group">
-                    <input type="text" name="lastName" required placeholder="{{ 'player.last_name'|trans }} *" value="{{ app.user.lastName }}" class="search-input">
-                </div>
-                <div class="form-group">
-                    <input type="text" name="firstName" required placeholder="{{ 'player.first_name'|trans }} *" value="{{ app.user.firstName }}" class="search-input">
-                </div>
-                <div class="form-group">
-                    <input type="text" name="patronymic" placeholder="{{ 'player.patronymic'|trans }}" class="search-input">
-                </div>
-                <div class="form-group">
-                    <div class="suggest-wrapper" data-suggest-url="{{ path('api_countries_suggest') }}" data-suggest-country-input>
-                        <input type="text" data-suggest-input placeholder="{{ 'common.country'|trans }}" class="search-input" autocomplete="off">
-                        <input type="hidden" name="countryId" data-suggest-hidden>
-                        <div class="suggest-dropdown" data-suggest-dropdown></div>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <div class="suggest-wrapper" data-suggest-url="{{ path('api_towns_suggest') }}" data-suggest-country="countryId" data-suggest-require-country data-suggest-town-input>
-                        <input type="text" data-suggest-input placeholder="{{ 'common.town'|trans }}" class="search-input" autocomplete="off" disabled>
-                        <input type="hidden" name="townId" data-suggest-hidden>
-                        <div class="suggest-dropdown" data-suggest-dropdown></div>
-                    </div>
-                </div>
-                <div id="player-claim-new-status" class="form-error" hidden></div>
-                <button type="submit" class="search-btn" disabled>{{ 'player_claim.submit'|trans }}</button>
-            </form>
-        </div>
+        </details>
     </div>
+
+    <label class="checkbox-label" for="claim-terms">
+        <input type="checkbox" id="claim-terms" class="checkbox-input" required>
+        <span class="checkbox-box"></span>
+        <span>{{ 'player_claim.terms_accept'|trans({'%license_url%': path('license'), '%privacy_url%': path('privacy')})|raw }}</span>
+    </label>
+    <button type="submit" form="player-claim-form" class="search-btn" disabled>{{ 'player_claim.submit'|trans }}</button>
 {% endblock %}
