@@ -146,6 +146,78 @@ th [data-tooltip]:hover::after {
     }
 }
 
+/**
+ * .table-stack: on phones every row becomes a small card. The first cell takes
+ * the whole width, the others follow inline with the label from data-label.
+ * Header cells with sort links stay visible as a sort bar, the rest is hidden.
+ */
+@media (width <= 640px) {
+    .table-stack,
+    .table-stack thead,
+    .table-stack tbody {
+        display: block;
+    }
+
+    .table-stack thead:not(:has(a)) {
+        display: none;
+    }
+
+    .table-stack thead tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 20px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .table-stack thead th {
+        padding: 0;
+        border: 0;
+    }
+
+    .table-stack thead th:not(:has(a)) {
+        display: none;
+    }
+
+    .table-stack thead th a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .table-stack tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 12px;
+        padding: 10px 8px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .table-stack tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .table-stack td {
+        padding: 0;
+        border: 0;
+    }
+
+    .table-stack td:first-child {
+        flex-basis: 100%;
+        font-weight: 500;
+    }
+
+    .table-stack td:empty {
+        display: none;
+    }
+
+    .table-stack td[data-label]::before {
+        content: attr(data-label) ": ";
+        color: var(--text-secondary);
+        font-size: 0.8125rem;
+    }
+}
+
 .results-breakdown {
     white-space: nowrap;
 }

@@ -28,7 +28,7 @@
 
     <div class="card card-wide">
         <div class="table-scroll">
-            <table aria-label="{{ 'nav.venues'|trans }}">
+            <table class="table-stack" aria-label="{{ 'nav.venues'|trans }}">
                 <thead>
                     <tr>
                         <th>{{ 'common.name'|trans }}</th>
@@ -40,8 +40,8 @@
                     {% for v in venues %}
                         <tr class="{{ loop.index is odd ? 'row-light' : 'row-dark' }}">
                             <td><a href="{{ path('venue_show', {id: v.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ v.name }}</a></td>
-                            <td>{{ v.townName }}</td>
-                            <td>{{ v.countryName }}</td>
+                            <td data-label="{{ 'common.town'|trans }}">{{ v.townName }}</td>
+                            <td data-label="{{ 'common.country'|trans }}">{{ v.countryName }}</td>
                         </tr>
                     {% else %}
                         <tr><td colspan="3">{{ 'common.not_found'|trans }}</td></tr>

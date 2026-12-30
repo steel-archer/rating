@@ -27,7 +27,7 @@
 
     <div class="card card-wide">
         <div class="table-scroll">
-            <table aria-label="{{ 'nav.tournaments'|trans }}">
+            <table class="table-stack" aria-label="{{ 'nav.tournaments'|trans }}">
                 <thead>
                     <tr>
                         <th>{{ 'common.name'|trans }}</th>
@@ -45,10 +45,10 @@
                             <td><a href="{{ path('tournament_show', {id: t.id}) }}" data-turbo-frame="_top" data-turbo="false">{{ t.name }}</a></td>
                             <td>{{ include('_format_badge.html.twig', {format: t.format}, with_context: false) }}</td>
                             <td>{{ include('_online_mode_badge.html.twig', {onlineMode: t.onlineMode}, with_context: false) }}</td>
-                            <td>{{ t.startedAt ? t.startedAt|date('d.m.Y') : '—' }}{% if t.endedAt %} — {{ t.endedAt|date('d.m.Y') }}{% endif %}</td>
-                            <td>{{ t.difficulty ?? '—' }}</td>
-                            <td>{{ t.trueDl ?? '—' }}</td>
-                            <td>{{ t.teamCount }}</td>
+                            <td data-label="{{ 'common.dates'|trans }}">{{ t.startedAt ? t.startedAt|date('d.m.Y') : '—' }}{% if t.endedAt %} — {{ t.endedAt|date('d.m.Y') }}{% endif %}</td>
+                            <td data-label="{{ 'tournament.difficulty'|trans }}">{{ t.difficulty ?? '—' }}</td>
+                            <td data-label="{{ 'tournament.true_dl'|trans }}">{{ t.trueDl ?? '—' }}</td>
+                            <td data-label="{{ 'common.teams_count'|trans }}">{{ t.teamCount }}</td>
                         </tr>
                     {% else %}
                         <tr><td colspan="7">{{ 'common.not_found'|trans }}</td></tr>
