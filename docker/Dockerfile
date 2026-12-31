@@ -13,8 +13,10 @@ ARG APP_DIR=/var/www/html
 
 FROM php:${PHP_VER}-apache AS php-base
 ARG APP_DIR
+# linux-libc-dev comes with the PHP image; listing it here upgrades it to the
+# version with the security fixes.
 RUN --mount=type=cache,target=/var/cache/apt apt-get update \
-    && apt-get install -y libicu-dev libpng-dev libjpeg-dev libfreetype6-dev libzip-dev \
+    && apt-get install -y libicu-dev libpng-dev libjpeg-dev libfreetype6-dev libzip-dev linux-libc-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install mysqli pdo pdo_mysql intl gd zip
 RUN echo 'short_open_tag = Off' > /usr/local/etc/php/conf.d/short-open-tag.ini \

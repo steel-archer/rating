@@ -47,7 +47,11 @@ function handleUpload() {
                 setTimeout(() => window.location.reload(), 1000);
             } else {
                 const errors = body.errors || [body.error || 'common.error'];
-                errorsEl.innerHTML = errors.map(e => translateError(e)).join('<br>');
+                errorsEl.replaceChildren(...errors.map(e => {
+                    const line = document.createElement('div');
+                    line.textContent = translateError(e);
+                    return line;
+                }));
                 errorsEl.hidden = false;
             }
         })

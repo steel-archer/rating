@@ -17,26 +17,20 @@ class TournamentDocumentDownloadRepository extends ServiceEntityRepository
         parent::__construct($registry, TournamentDocumentDownload::class);
     }
 
-    /**
-     * @param list<int> $documentIds
-     */
-    public function deleteByDocumentIds(array $documentIds): void
+    public function deleteByTournament(Tournament $tournament): void
     {
-        if ($documentIds === []) {
-            return;
-        }
-
         $this->createQueryBuilder('dd')
             ->delete()
-            ->where('IDENTITY(dd.document) IN (:documentIds)')
-            ->setParameter('documentIds', $documentIds)
+            ->where('dd.tournament = :tournament')
+            ->setParameter('tournament', $tournament)
             ->getQuery()
             ->execute();
     }
 
     /**
      * Returns which of the given players have downloaded any document (question
-     * package) of the tournament. A single batch query to avoid N+1.
+     * package) of the tournament, a deleted one included. A single batch query
+     * to avoid N+1.
      *
      * @param list<int> $playerIds
      * @return list<int> Player ids that have at least one download.
@@ -49,8 +43,7 @@ class TournamentDocumentDownloadRepository extends ServiceEntityRepository
 
         $rows = $this->createQueryBuilder('dd')
             ->select('DISTINCT IDENTITY(dd.player) AS playerId')
-            ->join('dd.document', 'd')
-            ->where('d.tournament = :tournament')
+            ->where('dd.tournament = :tournament')
             ->andWhere('dd.player IN (:playerIds)')
             ->setParameter('tournament', $tournament)
             ->setParameter('playerIds', $playerIds)

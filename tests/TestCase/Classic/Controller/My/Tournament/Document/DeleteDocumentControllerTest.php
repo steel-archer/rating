@@ -141,7 +141,7 @@ class DeleteDocumentControllerTest extends WebTestCase
     /**
      * @throws JsonException
      */
-    public function testDeleteRemovesAuditRecords(): void
+    public function testDeleteKeepsAuditRecords(): void
     {
         $client = static::createClient();
         $objects = self::loadFixtures(self::FIXTURES);
@@ -154,33 +154,30 @@ class DeleteDocumentControllerTest extends WebTestCase
         $document = $em->getRepository(TournamentDocument::class)->find($documentId);
         $player = $em->getRepository(Player::class)->find($objects['player_franko']->getId());
         $download = new TournamentDocumentDownload();
+        $download->setTournament($document->getTournament());
         $download->setDocument($document);
         $download->setPlayer($player);
         $em->persist($download);
         $em->flush();
-
-        static::assertCount(
-            1,
-            $em->getRepository(TournamentDocumentDownload::class)->findAll(),
-        );
 
         $client->loginUser($objects['user_creator']);
         $client->request('DELETE', '/my/tournaments/documents/' . $documentId);
 
         static::assertResponseStatusCodeSame(200);
 
-        // The document and its audit records are gone.
+        // The document is gone, but it is still known who downloaded it.
         static::assertNull(
             static::getContainer()->get('doctrine')
                 ->getRepository(TournamentDocument::class)
                 ->find($documentId),
         );
-        static::assertCount(
-            0,
-            static::getContainer()->get('doctrine')
-                ->getRepository(TournamentDocumentDownload::class)
-                ->findAll(),
-        );
+        $downloads = static::getContainer()->get('doctrine')
+            ->getRepository(TournamentDocumentDownload::class)
+            ->findAll();
+        static::assertCount(1, $downloads);
+        static::assertNull($downloads[0]->getDocument());
+        static::assertSame($tournamentId, $downloads[0]->getTournament()->getId());
+        static::assertSame($player->getId(), $downloads[0]->getPlayer()->getId());
     }
 
     /**

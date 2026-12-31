@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\TestCase\Classic\Controller\My\SessionClaim\Squad;
 
+use App\Classic\Entity\SessionClaim;
 use App\Classic\Entity\Team;
+use App\Classic\Entity\TournamentDocument;
 use App\Classic\Entity\TournamentSession;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamPlayer;
+use App\Classic\Enum\SessionClaimStatus;
 use App\Classic\Service\SessionClaimService;
 use App\Classic\Service\SessionResultService;
+use App\Classic\Service\TournamentDocumentService;
 use App\Common\Entity\Player;
 use App\Tests\FixturesTrait;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -363,9 +368,48 @@ class SquadSaveControllerTest extends WebTestCase
                 $em = static::getContainer()->get('doctrine')->getManager();
                 $em->clear();
 
+                // Only a claim that isn't approved can be deleted, so the organizer revoked it first.
+                $session = $em->find(TournamentSession::class, $objects['session_squad_future']->getId());
+                $session->getTournament()->setRegistrationDeadline(new DateTimeImmutable('+1 day'));
+                $em->find(SessionClaim::class, $objects['claim_squad_future']->getId())
+                    ->setStatus(SessionClaimStatus::Revoked);
+                $em->flush();
+
                 static::getContainer()->get(SessionClaimService::class)->delete(
-                    $em->find(TournamentSession::class, $objects['session_squad_future']->getId()),
+                    $session,
                     $em->find(Player::class, $objects['player_franko']->getId()),
+                );
+            },
+        ];
+
+        yield 'error: former host who downloaded the package cannot be a player after its file is deleted' => [
+            'fixtures' => self::FIXTURES,
+            'loginAs' => 'user_squad_rep',
+            'uri' => static fn(array $objects) => '/my/session-claims/' . $objects['session_squad_approved']->getId() . '/squad',
+            'payload' => static fn(array $objects) => [
+                'teamName' => 'Команда підозри',
+                'townId' => $objects['town_kyiv']->getId(),
+                'players' => [
+                    ['id' => $objects['player_kotsubynsky']->getId()],
+                ],
+                'captainIndex' => 0,
+            ],
+            'expectedStatus' => 422,
+            'afterCallback' => static function ($client) {
+                $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                static::assertStringStartsWith('squad.error.player_was_host_downloaded:', $data['error']);
+
+                $doctrine = static::getContainer()->get('doctrine');
+                static::assertSame(0, $doctrine->getRepository(TournamentDocument::class)->count([]));
+                static::assertNull($doctrine->getRepository(Team::class)->findOneBy(['name' => 'Команда підозри']));
+            },
+            'beforeRequest' => static function (array $objects) {
+                // Start from a clean entity manager, as the request that deletes the file would.
+                $em = static::getContainer()->get('doctrine')->getManager();
+                $em->clear();
+
+                static::getContainer()->get(TournamentDocumentService::class)->delete(
+                    $em->find(TournamentDocument::class, $objects['document_squad']->getId()),
                 );
             },
         ];

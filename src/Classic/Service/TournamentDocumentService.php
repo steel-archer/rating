@@ -45,6 +45,7 @@ class TournamentDocumentService
     public function recordDownload(TournamentDocument $document, Player $player): void
     {
         $download = new TournamentDocumentDownload();
+        $download->setTournament($document->getTournament());
         $download->setDocument($document);
         $download->setPlayer($player);
 
@@ -110,15 +111,16 @@ class TournamentDocumentService
         return $document;
     }
 
+    /**
+     * The download log of the document stays: whoever has seen the questions must
+     * not play, even if the file is replaced with another one.
+     */
     public function delete(TournamentDocument $document): void
     {
         $path = $this->getFilePath($document);
         if ($this->filesystem->exists($path)) {
             $this->filesystem->remove($path);
         }
-
-        // Remove audit records first to satisfy the foreign key constraint.
-        $this->downloadRepository->deleteByDocumentIds([$document->getId()]);
 
         $this->em->remove($document);
         $this->em->flush();
@@ -129,11 +131,7 @@ class TournamentDocumentService
         $documents = $this->documentRepository->findByTournament($tournament);
 
         // Remove audit records first to satisfy the foreign key constraint.
-        $documentIds = array_map(
-            static fn(TournamentDocument $document) => $document->getId(),
-            $documents,
-        );
-        $this->downloadRepository->deleteByDocumentIds($documentIds);
+        $this->downloadRepository->deleteByTournament($tournament);
 
         foreach ($documents as $document) {
             $path = $this->getFilePath($document);

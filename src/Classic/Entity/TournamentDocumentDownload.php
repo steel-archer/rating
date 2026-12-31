@@ -13,6 +13,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'classic_tournament_document_download')]
 #[ORM\Index(name: 'IDX_tdd_document', columns: ['document_id'])]
 #[ORM\Index(name: 'IDX_tdd_player', columns: ['player_id'])]
+#[ORM\Index(name: 'IDX_tdd_tournament', columns: ['tournament_id'])]
 class TournamentDocumentDownload
 {
     #[ORM\Id]
@@ -22,7 +23,12 @@ class TournamentDocumentDownload
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
-    private TournamentDocument $document;
+    private Tournament $tournament;
+
+    /** Null once the file is deleted: the record itself stays. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?TournamentDocument $document = null;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
@@ -41,7 +47,19 @@ class TournamentDocumentDownload
         return $this->id;
     }
 
-    public function getDocument(): TournamentDocument
+    public function getTournament(): Tournament
+    {
+        return $this->tournament;
+    }
+
+    public function setTournament(Tournament $tournament): static
+    {
+        $this->tournament = $tournament;
+
+        return $this;
+    }
+
+    public function getDocument(): ?TournamentDocument
     {
         return $this->document;
     }

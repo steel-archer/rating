@@ -282,6 +282,7 @@ export default {
     "session_claim.error.date_already_set": "Дату гри вже вказано",
     "session_claim.error.date_before_start": "Дата не може бути раніше початку турніру",
     "session_claim.error.date_required": "Вкажіть дату гри",
+    "session_claim.error.delete_approved": "Схвалену заявку видалити не можна, її може відкликати організатор",
     "session_claim.error.has_results": "Неможливо видалити: є результати команд",
     "session_claim.error.host_no_account": "Ведучий має бути зареєстрованим користувачем",
     "session_claim.error.host_not_found": "Ведучого не знайдено",
