@@ -74,6 +74,7 @@ App\Classic\Entity\TournamentSessionHostHistory:
 
 App\Classic\Entity\TournamentDocumentDownload:
     download_squad_kotsubynsky:
+        tournament: '@tournament_squad'
         document: '@document_squad'
         player: '@player_kotsubynsky'
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\TestCase\Classic\Controller\My\Tournament;
 
 use App\Classic\Entity\Tournament;
+use App\Classic\Entity\TournamentDocumentDownload;
 use App\Classic\Entity\TournamentModerationClaim;
 use App\Classic\Enum\TournamentDocumentVisibility;
 use App\Classic\Enum\TournamentFormat;
@@ -1035,6 +1036,13 @@ class TournamentControllerTest extends WebTestCase
                     [],
                     ['file' => self::createTestPdf()],
                 );
+                // The log of a deleted file must not block the deletion either
+                $em = static::getContainer()->get('doctrine')->getManager();
+                $download = new TournamentDocumentDownload();
+                $download->setTournament($em->find(Tournament::class, $objects['tournament_draft']->getId()));
+                $download->setPlayer($em->find(Player::class, $objects['player_franko']->getId()));
+                $em->persist($download);
+                $em->flush();
                 // Then delete the tournament
                 $client->request(
                     'POST',

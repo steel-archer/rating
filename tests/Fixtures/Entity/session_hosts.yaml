@@ -53,5 +53,6 @@ App\Classic\Entity\TournamentDocument:
 
 App\Classic\Entity\TournamentDocumentDownload:
     download_hosts_franko:
+        tournament: '@tournament_hosts'
         document: '@document_hosts'
         player: '@player_franko'

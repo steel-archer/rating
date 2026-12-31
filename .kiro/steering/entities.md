@@ -455,7 +455,7 @@ fileMatchPattern: 'src/**/Entity/**|src/**/Repository/**|migrations/**'
 
 ### TournamentDocumentDownload
 
-Аудит-запис про скачування пакета запитань (закритого документа). Один рядок на кожне скачування документа ведучим. Для відкритих документів не створюється.
+Аудит-запис про скачування пакета запитань (закритого документа). Один рядок на кожне скачування документа ведучим. Для відкритих документів не створюється. Запис переживає видалення файлу: за ним визначається, хто бачив пакет і не може грати в турнірі. Видаляється лише разом із турніром.
 
 **Файл:** `src/Classic/Entity/TournamentDocumentDownload.php`
 
@@ -470,7 +470,8 @@ fileMatchPattern: 'src/**/Entity/**|src/**/Repository/**|migrations/**'
 
 | Поле | Тип | Ціль | Nullable | Примітка |
 |------|-----|------|----------|----------|
-| document | ManyToOne | TournamentDocument | — | |
+| tournament | ManyToOne | Tournament | — | |
+| document | ManyToOne | TournamentDocument | ✓ | `null`, якщо файл видалено; `ON DELETE SET NULL` |
 | player | ManyToOne | Player | — | 🔗 Common, ведучий, що скачав |
 
 ### TournamentModerationClaim
