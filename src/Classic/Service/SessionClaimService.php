@@ -449,6 +449,15 @@ class SessionClaimService
         $claim = $this->claimRepository->findBySession($session);
         $tournament = $session->getTournament();
 
+        // An approved claim can only be revoked by the organizer.
+        if ($claim?->getStatus() === SessionClaimStatus::Approved) {
+            throw new LogicException('session_claim.error.delete_approved');
+        }
+
+        if (!$tournament->isRegistrationOpen()) {
+            throw new LogicException('session_claim.error.registration_closed');
+        }
+
         if ($claim !== null) {
             $this->em->remove($claim);
         }

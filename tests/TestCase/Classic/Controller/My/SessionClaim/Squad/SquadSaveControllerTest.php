@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\TestCase\Classic\Controller\My\SessionClaim\Squad;
 
+use App\Classic\Entity\SessionClaim;
 use App\Classic\Entity\Team;
 use App\Classic\Entity\TournamentSession;
 use App\Classic\Entity\TournamentSessionTeam;
 use App\Classic\Entity\TournamentSessionTeamPlayer;
+use App\Classic\Enum\SessionClaimStatus;
 use App\Classic\Service\SessionClaimService;
 use App\Classic\Service\SessionResultService;
 use App\Common\Entity\Player;
 use App\Tests\FixturesTrait;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -363,8 +366,15 @@ class SquadSaveControllerTest extends WebTestCase
                 $em = static::getContainer()->get('doctrine')->getManager();
                 $em->clear();
 
+                // Only a claim that isn't approved can be deleted, so the organizer revoked it first.
+                $session = $em->find(TournamentSession::class, $objects['session_squad_future']->getId());
+                $session->getTournament()->setRegistrationDeadline(new DateTimeImmutable('+1 day'));
+                $em->find(SessionClaim::class, $objects['claim_squad_future']->getId())
+                    ->setStatus(SessionClaimStatus::Revoked);
+                $em->flush();
+
                 static::getContainer()->get(SessionClaimService::class)->delete(
-                    $em->find(TournamentSession::class, $objects['session_squad_future']->getId()),
+                    $session,
                     $em->find(Player::class, $objects['player_franko']->getId()),
                 );
             },
